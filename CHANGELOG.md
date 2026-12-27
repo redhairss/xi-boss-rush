@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1 (27 December 2026)
+
+- **Works on Forever v0.5.9.** That version makes monsters in a new way, so the bosses wouldn't have appeared on it. Still works on v0.5.8.
+- Nothing else changed.
+
 ## 0.16.0 (27 December 2026)
 
 - New setting `payTimes`: all marks times this number.

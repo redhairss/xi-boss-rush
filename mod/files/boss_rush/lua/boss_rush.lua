@@ -1,5 +1,5 @@
 -----------------------------------
--- Boss Rush for XI: Forever Offline (version 0.16.0, public test)
+-- Boss Rush for XI: Forever Offline (version 0.16.1, public test)
 -- Idea by Redhairss.
 --
 -- Five named bosses back to back on Abdhaljs Isle-Purgonorgo: two openers and two champions drawn at random from a pool
@@ -30,7 +30,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.16.0'
+R.VERSION = '0.16.1'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change
@@ -1077,7 +1077,8 @@ end
 
 -- What every boss is made from: a plain enemy soldier (Savage_Hound_Condottiere). Not group 1 of GM_HOME: that is the
 -- Garrison's fighter, who is on the players' side (a green name, and nobody can attack him).
-R.body = { group = 3738, zone = 86 }
+-- The server looks it up by template since Forever v0.5.9, and by group number before that: both are given.
+R.body = { group = 3738, zone = 86, template = 'Savage_Hound_Condottiere' }
 
 -- The weapon damage on top of a boss's plain hits. It follows the damage percent (squad size, strength, easing).
 local function setWeapon(mob, kind, level, damage)
@@ -1138,6 +1139,8 @@ local function makeMob(kind, at, level, health, damage, zone)
         allegiance            = xi.allegiance.MOB, -- an enemy: without this it takes the side of its group
         groupId               = R.body.group,     -- a plain fighter (sql/mob_groups.sql), dressed by the lines above
         groupZoneId           = R.body.zone,
+        template              = R.body.template,  -- (v0.5.9 and newer: data/zones/everbloom_hollow/mobs.yaml)
+        templateZone          = R.body.zone,
         minLevel              = level,
         maxLevel              = level,
         releaseIdOnDisappear  = true,

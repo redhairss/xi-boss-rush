@@ -133,6 +133,7 @@ local noMobs
 local zone = { findClosestNavPoint = function(_, p) return p end, canReach = function() return true end }
 function zone:insertDynamicEntity(t)
     if noMobs then return nil end
+    assert(t.objtype ~= xi.objType.MOB or (t.groupId and t.groupZoneId and t.template and t.templateZone == t.groupZoneId), 'a monster needs its group (v0.5.8) and its template (v0.5.9)')
     nextId = nextId + 1
     local m = setmetatable({ id = nextId, t = t, name = t.name, zone = ARENA, lvl = t.minLevel, x = t.x, y = t.y, z = t.z, maxhp = 3000, hp = 0, tp = 0, mods = {}, mm = {}, on = {}, fx = {}, vars = {}, said = {}, party = {} }, M)
     mobs[m.id] = m; spawned[#spawned + 1] = m
@@ -152,20 +153,28 @@ local function menuPick(p, text) for _, o in ipairs(p.menu.options) do if o[1]:f
 
 -- 0 what the bosses are made from is an enemy: its group is on no side, its pool has no ally's name marks, and it hits normally
 local function row(file, first, last) for l in io.lines(ROOT .. '/sql/' .. file) do if l:find(first, 1, true) and (not last or l:find(last)) then local f = {}; for v in (l:match('VALUES %((.*)%);') .. ','):gmatch('([^,]*),') do f[#f + 1] = v end return f end end end
-local grp = row('mob_groups.sql', '(' .. R.body.group .. ',', '^[^,]*,%d+,' .. R.body.zone .. ','); check(grp and grp[10] == '0', 'the group is on no side')
-local pool = grp and row('mob_pools.sql', 'VALUES (' .. grp[2] .. ','); check(pool and pool[17] == '0' and pool[23] == '0' and pool[9] == '240' and pool[10] == '100', 'the pool is a plain enemy')
+local OLD = io.open(ROOT .. '/sql/mob_groups.sql') -- (Forever v0.5.8 and older; v0.5.9 has templates in the zones' mobs.yaml)
+if OLD then
+    OLD:close()
+    local grp = row('mob_groups.sql', '(' .. R.body.group .. ',', '^[^,]*,%d+,' .. R.body.zone .. ','); check(grp and grp[10] == '0', 'the group is on no side')
+    local pool = grp and row('mob_pools.sql', 'VALUES (' .. grp[2] .. ','); check(pool and pool[17] == '0' and pool[23] == '0' and pool[9] == '240' and pool[10] == '100', 'the pool is a plain enemy')
+else
+    local f = io.open(ROOT .. '/data/zones/everbloom_hollow/mobs.yaml'); local yaml = '\n' .. f:read('*a'); f:close()
+    local block = yaml:match('\n  ' .. R.body.template .. ':\n(.-)\n\n'); check(block and block:find('species:', 1, true), 'the template is there')
+    check(R.body.zone == 86 and block and not block:find('allegiance', 1, true) and not block:find('allied', 1, true), 'and it is a plain enemy')
+end
 
 -- 1 the pool against the server's data
 -- the look, written the way the server's own table has it: the same 42 letters as a real monster with that model
 local looks = {}
-for l in io.lines(ROOT .. '/sql/mob_pools.sql') do local x = l:match(',(0x0000%x+),'); if x then looks[x:upper()] = true end end
+if io.open(ROOT .. '/sql/mob_pools.sql') then for l in io.lines(ROOT .. '/sql/mob_pools.sql') do local x = l:match(',(0x0000%x+),'); if x then looks[x:upper()] = true end end end
 local inZones, exact = {}, 0
 local pipe = io.popen("grep -rhA1 'type:  *standard' '" .. ROOT .. "/data/zones' --include=mobs.yaml"); for l in pipe:lines() do local id = l:match('model:%s*(%d+)%s*$'); if id then inZones[tonumber(id)] = true end end pipe:close()
 for _, b in ipairs(R.pool) do for _, k in ipairs({ b, b.helper }) do
     local x = R.lookOf(k.look); local same = looks[x:upper()]; if same then exact = exact + 1 end
     check(#x == 42 and tonumber(x:sub(7, 8), 16) + 256 * tonumber(x:sub(9, 10), 16) == k.look and (same or inZones[k.look]), k.name .. ': a monster the server knows, ' .. x)
 end end
-check(exact >= 6, 'written the way the server writes them: ' .. exact)
+check(exact >= 6 or not next(looks), 'written the way the server writes them: ' .. exact) -- (only the older servers have a table of them)
 local known = {}
 for l in io.lines(ROOT .. '/data/mob_skills.yaml') do local id = l:match('^    id:%s*(%d+)'); if id then known[tonumber(id)] = true end end
 for _, b in ipairs(R.pool) do if b.moves then

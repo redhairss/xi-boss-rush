@@ -2,7 +2,7 @@
 
 Five named bosses back to back with your squad. Each has tricks you have to stun, silence or outlast. Kills pay **Relic Marks**, which buy relic weapon upgrades and relic armor.
 
-> Version 0.16.0, tested on XI: Forever Offline v0.5.8. Played on a live server: full clears on Normal and on Hard with a Paladin at 75.
+> Version 0.16.1, tested on XI: Forever Offline v0.5.8, v0.5.9. Played on a live server: full clears on Normal and on Hard with a Paladin at 75.
 
 **This is a public test.** The fights work, but they've only been balanced around one player and one squad, so I need to hear how they go for you. Back up your world before you turn it on, and see **Feedback** below.
 
@@ -88,7 +88,7 @@ Close the game first. Both ways use the launcher, so there are no files to copy 
 
 **Way 2: with the zip**
 
-1. Download `boss-rush-0.16.0.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
+1. Download `boss-rush-0.16.1.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
 2. In the launcher, open **OPTIONS > Mods**, press **Add a mod...** and pick the zip.
 3. When it asks "Turn it on now?", answer **No**.
 4. Find Boss Rush in the list, press **Turn on**, and say yes to its install script.
