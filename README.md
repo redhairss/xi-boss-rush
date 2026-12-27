@@ -63,9 +63,30 @@ A Normal full clear pays 10 marks, or 20 on Hard. An S grade pays one more, and 
 
 ## Install
 
-In the launcher, with the game closed: **OPTIONS > Mods > Add from GitHub...**, type `redhairss/xi-boss-rush`, and press OK. Or download the zip from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest) and use **Add a mod...**.
+Close the game first. Both ways use the launcher, so there are no files to copy by hand.
 
-Then press PLAY. It changes no database tables and no program files. Your own numbers go in `server/modules/boss_rush/lua/boss_rush_settings.lua`, which updates leave alone.
+**Way 1: from GitHub (easiest)**
+
+1. In the launcher, open **OPTIONS > Mods**.
+2. Press **Add from GitHub...**
+3. Type `redhairss/xi-boss-rush` and press OK. The launcher downloads it, installs it and turns it on.
+4. Press **PLAY**.
+
+**Way 2: with the zip**
+
+1. Download `boss-rush-0.15.0.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
+2. In the launcher, open **OPTIONS > Mods**, press **Add a mod...** and pick the zip.
+3. When it asks "Turn it on now?", answer **No**.
+4. Find Boss Rush in the list, press **Turn on**, and say yes to its install script.
+5. Press **PLAY**.
+
+If you answered Yes in step 3, the launcher says it's on but hasn't installed it yet. Press **Reapply** on Boss Rush to finish.
+
+**To check it worked**, type `!bossrush` in a city. The menu should open.
+
+**Updates:** press **Check for mod updates** on the same page.
+
+It changes no database tables and no program files. Your own numbers go in `server/modules/boss_rush/lua/boss_rush_settings.lua`, which updates leave alone.
 
 **To remove it**, turn it off on the Mods page. Your marks stay on your character, and weapons and armor you bought stay yours. If you used `!bossrush squad`, your mates keep their new jobs and go back to the server's own gambits.
 
