@@ -1,0 +1,28 @@
+{
+  "id": "boss_rush",
+  "name": "Boss Rush",
+  "version": "0.15.0",
+  "author": "redhairss",
+  "description": "Public test: five named bosses back to back with your squad, each with tricks to stun, silence or outlast. Blessings between fights, a Hard mode, rival squads, and Relic Marks that pay for relic weapons and armor.",
+  "supports": [
+    "v0.5.8"
+  ],
+  "modules": [
+    "boss_rush"
+  ],
+  "install": "install.py",
+  "update": {
+    "github": "redhairss/xi-boss-rush",
+    "asset": "boss-rush-*.zip"
+  },
+  "links": [
+    {
+      "name": "Readme",
+      "url": "https://github.com/redhairss/xi-boss-rush#readme"
+    },
+    {
+      "name": "Feedback",
+      "url": "https://github.com/redhairss/xi-boss-rush/issues"
+    }
+  ]
+}
