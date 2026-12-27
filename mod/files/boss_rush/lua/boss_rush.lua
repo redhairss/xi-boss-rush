@@ -1,5 +1,5 @@
 -----------------------------------
--- Boss Rush for XI: Forever Offline (version 0.15.0, public test)
+-- Boss Rush for XI: Forever Offline (version 0.16.0, public test)
 -- Idea by Redhairss.
 --
 -- Five named bosses back to back on Abdhaljs Isle-Purgonorgo: two openers and two champions drawn at random from a pool
@@ -30,7 +30,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.15.0'
+R.VERSION = '0.16.0'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change
@@ -65,6 +65,8 @@ R.settings =
     screenBars    = false, -- named bars beside the timer in the game's own display. The game was seen to show the timer only.
     runMinutes    = 90,   -- a run is closed after this long
 
+    payTimes   = 1,    -- all marks times this: 2 = double. For who wants to gear many jobs.
+    firstJob   = 0,    -- marks for your first full clear on each job, on top (60 = a set of relic armor at the casual prices)
     marksCap   = 5000,
 }
 
@@ -383,7 +385,7 @@ end
 -----------------------------------
 -- Small helpers
 -----------------------------------
-local VAR  = { MARKS = '[BossRush]Marks', EASE = '[BossRush]Ease', CLEARS = '[BossRush]Clears', BEST = '[BossRush]Best', BEST_HARD = '[BossRush]BestHard' }
+local VAR  = { MARKS = '[BossRush]Marks', EASE = '[BossRush]Ease', CLEARS = '[BossRush]Clears', BEST = '[BossRush]Best', BEST_HARD = '[BossRush]BestHard', JOBS = '[BossRush]Jobs' }
 local BACK = { ZONE = '[BossRush]Zone', X = '[BossRush]X', Y = '[BossRush]Y', Z = '[BossRush]Z', ROT = '[BossRush]Rot' }
 
 local function now()
@@ -396,6 +398,19 @@ end
 
 local function isHuman(entity)
     return entity:isPC() and not isBot(entity:getID())
+end
+
+-- What a reward is worth here (the shops' prices never go through this).
+local function pay(marks)
+    return math.floor(marks * math.max(0, R.settings.payTimes) + 0.5)
+end
+
+local JOB_NAMES = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
+    'BLU', 'COR', 'PUP', 'DNC', 'SCH' }
+
+-- Has this job had its first full clear? VAR.JOBS: one bit a job.
+R.jobDone = function(player, job)
+    return bit.band(player:getCharVar(VAR.JOBS), bit.lshift(1, job)) ~= 0
 end
 
 local function say(player, text, ...)
@@ -816,7 +831,7 @@ R.takeBlessing = function(player, round, n)
 
     run().asked = nil
     if not n then
-        tellAll('No blessing taken.%s', #run().blessed == 0 and string.format(' A full clear without any pays %d more marks.', R.cleanMarks * (run().isHard and R.settings.hardMarks or 1)) or '')
+        tellAll('No blessing taken.%s', #run().blessed == 0 and string.format(' A full clear without any pays %d more marks.', pay(R.cleanMarks * (run().isHard and R.settings.hardMarks or 1))) or '')
         return true
     end
 
@@ -2290,7 +2305,8 @@ local function onBossDown()
     end
 
     for _, player in ipairs(humansHere()) do
-        say(player, '%s falls! +%d Relic Mark%s (you have %d).', boss.name, boss.marks, boss.marks == 1 and '' or 's', addMarks(player, boss.marks))
+        local marks = pay(boss.marks)
+        say(player, '%s falls! +%d Relic Mark%s (you have %d).', boss.name, marks, marks == 1 and '' or 's', addMarks(player, marks))
         count(player, 'down', boss.name)
     end
 
@@ -2298,8 +2314,8 @@ local function onBossDown()
     if run().index >= #run().bosses then
         local grade = R.gradeOf(run())
         local times = run().isHard and R.settings.hardMarks or 1
-        local extra = R.grades[grade].marks * times
-        local clean = #run().blessed == 0 and R.cleanMarks * times or 0
+        local extra = pay(R.grades[grade].marks * times)
+        local clean = #run().blessed == 0 and pay(R.cleanMarks * times) or 0
         run().grade = grade
         for _, player in ipairs(humansHere()) do
             say(player, 'Grade %s! Five fights in %s, %s.', R.grades[grade].name, minutesOf(run().time),
@@ -2310,6 +2326,12 @@ local function onBossDown()
 
             if clean > 0 then
                 say(player, 'No blessings all run: %d more marks, you have %d.', clean, addMarks(player, clean))
+            end
+
+            local job = player:getMainJob()
+            if R.settings.firstJob > 0 and JOB_NAMES[job] and not R.jobDone(player, job) then
+                player:setCharVar(VAR.JOBS, bit.bor(player:getCharVar(VAR.JOBS), bit.lshift(1, job)))
+                say(player, 'Your first full clear as %s: %d more marks, you have %d.', JOB_NAMES[job], R.settings.firstJob, addMarks(player, R.settings.firstJob))
             end
 
             local best = run().isHard and VAR.BEST_HARD or VAR.BEST -- (4 = S, 0 = none yet)
@@ -2860,6 +2882,20 @@ R.tellMarks = function(player)
     end
 
     say(player, 'Best grade: Normal %s, Hard %s.', gradeWord(player:getCharVar(VAR.BEST)), gradeWord(player:getCharVar(VAR.BEST_HARD)))
+    if R.settings.firstJob > 0 then
+        local left = {}
+        for job, name in ipairs(JOB_NAMES) do
+            if not R.jobDone(player, job) then
+                left[#left + 1] = name
+            end
+        end
+
+        if #left > 0 then
+            say(player, 'First clear bonus, %d marks each, still open: %s.', R.settings.firstJob, table.concat(left, ' '))
+        else
+            say(player, 'You have had the first clear bonus on every job!')
+        end
+    end
 end
 
 -- Only the owner of the world changes its settings, not a co-op visitor.
@@ -2933,8 +2969,8 @@ R.startMenu = function(player)
         title   = 'Which run?',
         options =
         {
-            { 'Normal (10 marks)', R.begin },
-            { 'Hard (20 marks)', beginHard },
+            { string.format('Normal (%d marks)', pay(10)), R.begin },
+            { string.format('Hard (%d marks)', pay(10 * R.settings.hardMarks)), beginHard },
             { 'Not now', nothing },
         },
     })

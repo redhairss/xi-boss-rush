@@ -2,7 +2,7 @@
 
 Five named bosses back to back with your squad. Each has tricks you have to stun, silence or outlast. Kills pay **Relic Marks**, which buy relic weapon upgrades and relic armor.
 
-> Version 0.15.0, tested on XI: Forever Offline v0.5.8. Played on a live server: full clears on Normal and on Hard with a Paladin at 75.
+> Version 0.16.0, tested on XI: Forever Offline v0.5.8. Played on a live server: full clears on Normal and on Hard with a Paladin at 75.
 
 **This is a public test.** The fights work, but they've only been balanced around one player and one squad, so I need to hear how they go for you. Back up your world before you turn it on, and see **Feedback** below.
 
@@ -61,6 +61,20 @@ You don't have to use it. Any squad can fight.
 
 A Normal full clear pays 10 marks, or 20 on Hard. An S grade pays one more, and a clear without any blessings two more (both doubled on Hard). A relic weapon takes about 35 clears in all. That can be changed to about 20 or 60 in `!bossrush settings`. You need the starting relic in your inventory: marks pay for the upgrades, including materials, coins and waiting time.
 
+**Gearing many jobs?** Two settings make that shorter. Both are off as it comes:
+
+- `payTimes = 2` doubles all marks.
+- `firstJob = 60` pays 60 marks for your first full clear on each job, about a set of relic armor at the casual prices. `!bossrush marks` shows which jobs still have it.
+
+To use them, open `server/modules/boss_rush/lua/boss_rush_settings.lua` in Notepad and put these lines right under the `{`, then press STOP and PLAY in the launcher:
+
+```lua
+    payTimes = 2,
+    firstJob = 60,
+```
+
+If you're updating from 0.15.0, your settings file was kept, so the new lines aren't in it yet. Add them the same way.
+
 ## Install
 
 Close the game first. Both ways use the launcher, so there are no files to copy by hand.
@@ -74,7 +88,7 @@ Close the game first. Both ways use the launcher, so there are no files to copy 
 
 **Way 2: with the zip**
 
-1. Download `boss-rush-0.15.0.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
+1. Download `boss-rush-0.16.0.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
 2. In the launcher, open **OPTIONS > Mods**, press **Add a mod...** and pick the zip.
 3. When it asks "Turn it on now?", answer **No**.
 4. Find Boss Rush in the list, press **Turn on**, and say yes to its install script.
@@ -106,7 +120,7 @@ I'd love to hear from people who **don't** play a tank, from co-op groups, and f
 ## Known limits
 
 - One run at a time on a server.
-- Several bosses have only been fought a few times, and a few never outside of tests.
+- Several bosses have only been fought a few times.
 - Winning a rival squad on Hard hasn't been tested live yet.
 
 ## Credits

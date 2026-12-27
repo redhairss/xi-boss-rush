@@ -8,6 +8,8 @@ return
     -- hardHealth   = 1.3,   -- Hard mode, on top of that
     -- hardDamage   = 1.2,
     -- minLevel     = 70,    -- lowest level that may start a run
+    -- payTimes     = 1,     -- all marks times this: 2 = double, for who wants to gear many jobs
+    -- firstJob     = 0,     -- marks for your first full clear on each job, on top: 60 = a set of relic armor at the casual prices
     -- restSeconds  = 25,    -- between two bosses
     -- linkshellAlerts = true, -- urgent lines once more in the linkshell's color (only the players in the run see them)
 }

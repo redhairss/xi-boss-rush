@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 (27 December 2026)
+
+- New setting `payTimes`: all marks times this number.
+- New setting `firstJob`: marks for your first full clear on each job.
+- Both are off unless you turn them on. Updating keeps your settings file, so add the lines yourself: the readme shows how.
+- The bosses are unchanged.
+
 ## 0.15.0 (26 December 2026)
 
 First public test.

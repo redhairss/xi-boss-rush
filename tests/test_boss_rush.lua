@@ -455,7 +455,7 @@ do
     -- falls are counted once each, the best grade is kept
     reset(); p = squad(6); cmd(p, 'start'); local m = untilBoss(); p.party[2].hp, p.party[2].accepts = 0, false; tick(5); p.party[2].hp = 1200; tick(2); p.party[2].hp = 0; tick(2); p.party[2].hp = 1200; m:hurt(1e6); tick(); check(R.run.falls == 2, 'two falls: ' .. R.run.falls)
     for _ = 2, 5 do untilBoss():hurt(1e6); tick() end; check(said(p, 'Grade B!') and said(p, '2 falls') and p.vars['[BossRush]Best'] == 2 and p.vars['[BossRush]Marks'] == 12, 'grade B'); p.said = {}; cmd(p, 'marks'); check(said(p, 'Best grade: Normal B, Hard none yet.'), 'told')
-    tick(12); p.said = {}; cmd(p, 'report'); check(said(p, 'Boss Rush 0.15.0, Normal, strength standard') and said(p, 'DRK75 WHM75 PLD75') and said(p, 'Grade B') and said(p, 'Falls: 2') and #p.said == 7, 'the report'); for _, l in ipairs(p.said) do check(#l <= 150, 'fits the chat: ' .. #l) end
+    tick(12); p.said = {}; cmd(p, 'report'); check(said(p, 'Boss Rush ' .. R.VERSION .. ', Normal, strength standard') and said(p, 'DRK75 WHM75 PLD75') and said(p, 'Grade B') and said(p, 'Falls: 2') and #p.said == 7, 'the report'); for _, l in ipairs(p.said) do check(#l <= 150, 'fits the chat: ' .. #l) end
     local fresh = new('Fresh', 1); cmd(fresh, 'report'); check(said(fresh, 'No run to report yet'), 'nothing to report')
     -- the approved bosses are as they were
     local want = { ['Warlord Gashbuk'] = { 17000, 140 }, ['Mourning Ossric'] = { 15000, 125 }, ['Blastix Bigfuse'] = { 20000, 135 }, Thunderhoof = { 22000, 130 }, ['Duke Malvorath'] = { 25000, 130 } }
@@ -472,6 +472,18 @@ do local seen = {}; for _, l in ipairs(logged) do for _, w in ipairs({ 'wind-up 
 -- the way it comes: the timer only, and it goes when there is nothing to count
 do R.settings.screenBars = false; local k = squad(6); R.begin(k, false); local b = untilBoss(); check(not k.shown, 'no timer while it waits'); b:hurt(1e6); tick(); check(k.shown and k.shown.countdown and k.shown.countdown <= 25, 'the rest is counted')
     tick(20); check(not k.shown or R.run.phase ~= 'fight' or k.shown.countdown, 'then gone'); cmd(k, 'leave'); check(not k.shown, 'nothing left'); R.settings.screenBars = true; reset() end
+-- the marks settings: double pay, and the first full clear on each job
+do local set = R.settings; local M, JV = '[BossRush]Marks', '[BossRush]Jobs'
+    local function clear(p, hard, bless) R.begin(p, hard); for n = 1, 5 do untilBoss():hurt(1e6); tick(); if n == 1 and bless then R.takeBlessing(p, 2, 1) end end tick(15) end
+    local function run1(job, hard, times, first, had) reset(); set.payTimes, set.firstJob = times, first; local p = squad(6); p.job = job; p.vars[JV] = had; for _, q in ipairs(p.party) do q.said = {} end clear(p, hard, true); return p end
+    local p = run1(7, true, 1, 0); check(p.vars[M] == 22 and not p.vars[JV] and not said(p, 'first full clear'), 'as it comes: nothing new ' .. p.vars[M])
+    p = run1(7, true, 2, 60); check(p.vars[M] == 44 + 60 and p.vars[JV] == 128 and said(p, 'Your first full clear as PLD: 60 more marks'), 'double and the bonus ' .. p.vars[M])
+    p = run1(7, true, 2, 60, 128); check(p.vars[M] == 44 and p.vars[JV] == 128, 'once a job ' .. p.vars[M]); p = run1(20, false, 2, 60, 128); check(p.vars[M] == 22 + 60 and p.vars[JV] == 128 + 2 ^ 20, 'another job, Normal ' .. p.vars[M])
+    p = run1(7, false, 1.5, 0); check(p.vars[M] == math.floor(p.vars[M]) and p.vars[M] >= 16, 'whole marks ' .. p.vars[M])
+    set.payTimes, set.firstJob = 2, 60; p.vars[JV] = 128; cmd(p, 'marks'); check(said(p, 'still open: WAR MNK WHM BLM RDM THF DRK'), 'what is left'); p.vars[JV] = 2 ^ 21 - 2; cmd(p, 'marks'); check(said(p, 'on every job!'), 'all done')
+    R.startMenu(p); check(p.menu.options[1][1] == 'Normal (20 marks)' and p.menu.options[2][1] == 'Hard (40 marks)', 'the menu says so')
+    reset(); p = squad(6); p.job = 7; R.practiceMenu(p); R.begin(p, true, R.pool[1]); untilBoss():hurt(1e6); tick(); check(not p.vars[M] and not p.vars[JV], 'practice pays nothing'); tick(15)
+    k.items, k.vars = {}, { [M] = 95 }; k.job = 8; check(R.armorFor(k)[1].cost == 15, 'prices stay'); set.payTimes, set.firstJob = 1, 0; reset() end
 -- 13 rival squads
 do
     local mod, F, S = xi.mod, R.rivals[1], xi.magic.spell
