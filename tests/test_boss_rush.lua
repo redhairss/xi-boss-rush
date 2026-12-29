@@ -592,6 +592,18 @@ do
     do local q, m, fight = lone('Skarnwing', 2); fight.plan = { { name = 'phase', at = 100 } }; tick(); check(m.mods[xi.mod.UDMGPHYS] == -2500 and m.mods[xi.mod.UDMGMAGIC] == 2500, 'in the air'); tick(11); check(m.mods[xi.mod.UDMGPHYS] == 1500 and m.mods[xi.mod.UDMGMAGIC] == 0, 'down again') end
     -- two at once on Mythic only, and never two that need a stun
     for tier = 2, 3 do local q, m, fight = lone('Brokk Mudfist', tier); fight.plan = { { name = 'charge', at = 100 }, { name = 'flurry', at = 100 }, { name = 'prayer', at = 100 } }; tick(2); check((fight.flurry ~= nil) == (tier == 3) and fight.charge and not fight.prayer, 'on top of each other: ' .. R.modes[tier]) end
+    -- (0.18.2) Mythic champions: under the full increase, over Heroic; openers and Heroic as they were; the Duke hits at least about as hard
+    do
+        local duke, near = nil, function(a, b) return math.abs(a - b) < 0.01 end
+        for _, x in ipairs(R.pool) do if x.tier == 'final' then duke = R.harden(x, 3) end end
+        for _, x in ipairs(R.pool) do
+            local h, my = R.harden(x, 2), R.harden(x, 3)
+            check(my.damage > h.damage and my.hp >= h.hp and my.levels > h.levels, x.name .. ' is harder on Mythic than on Heroic')
+            if x.tier == 'champion' then check(near(my.damage, x.damage * 1.4 * 0.88) and near(my.hp, x.hp * 1.5 * 0.9) and my.damage <= duke.damage * 1.13, x.name .. ': softer on Mythic')
+            elseif x.tier == 'opener' then check(near(my.damage, x.damage * 1.4) and near(my.hp, x.hp * 1.5), x.name .. ': opener unchanged') end
+            if x.tier ~= 'final' then check(near(h.damage, x.damage * 1.2) and near(h.hp, x.hp * 1.3), x.name .. ': Heroic unchanged') end
+        end
+    end
     -- every boss, on Mythic, alone and with six, to the end
     for _, x in ipairs(R.pool) do for _, n in ipairs({ 1, 6 }) do
         local q, m = lone(x.name, 3, n); local steps, both = 0, false

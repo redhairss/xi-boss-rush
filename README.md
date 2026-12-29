@@ -2,7 +2,7 @@
 
 Five named bosses back to back with your squad. Each has tricks you have to stun, silence or outlast. Kills pay **Relic Marks**, which buy relic weapon upgrades and relic armor.
 
-> Version 0.18.1, tested on XI: Forever Offline v0.5.9, v0.5.10. Played on a live server up to 0.17.0: full clears on Normal and on Hard with a Paladin at 75. What's new in 0.18.0 has only been tested with bots.
+> Version 0.18.2, tested on XI: Forever Offline v0.5.9, v0.5.10. Played on a live server by one squad at level 75: full clears on Normal and Heroic. On Mythic they beat the two openers and lost to a champion, so champions and the Duke are softer there since 0.18.2. Nobody has cleared Mythic yet.
 
 **This is a public test.** The fights work, but they've only been balanced around one player and one squad, so I need to hear how they go for you. Back up your world before you turn it on, and see **Feedback** below.
 
@@ -22,7 +22,7 @@ Five named bosses back to back with your squad. Each has tricks you have to stun
 
 | | Normal | Heroic | Mythic |
 |---|---|---|---|
-| Boss health / damage | as always | 1.3x / 1.2x | 1.5x / 1.4x |
+| Boss health / damage | as always | 1.3x / 1.2x (the Duke 1.2x / 1.1x) | openers 1.5x / 1.4x (less as a pair), champions 1.35x / 1.23x, the Duke 1.3x / 1.15x |
 | Tricks | the boss's own | one more | two more, some at the same time |
 | Marks for a full clear | 10 | 20 | 35 |
 | Opens after | level 70 | a clear on Normal | a clear on Heroic |
@@ -142,7 +142,7 @@ I'd love to hear from people who **don't** play a tank, from co-op groups, and f
 - One run at a time on a server.
 - Several bosses have only been fought a few times.
 - Winning a rival squad on Heroic or Mythic hasn't been tested live yet.
-- Heroic's new parts and all of Mythic are new in 0.18.0, so their numbers are a first guess.
+- Mythic's numbers are still being tuned: nobody has cleared it yet, and the softer champions and Duke of 0.18.2 haven't been fought live.
 
 ## Credits
 

@@ -31,7 +31,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.18.1'
+R.VERSION = '0.18.2'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change
@@ -180,6 +180,9 @@ R.modes = { 'Normal', 'Heroic', 'Mythic' }
 R.call  = { at = 35, more = 62, last = 7, soft = 0.35, breakAt = 0.06, squad = 3 }
 R.stand = { at = 10, every = 6, haste = 400, attack = 5, times = 5 }
 R.pair  = { health = 0.65, damage = 0.6, alone = 1000, par = 150 }
+-- On Mythic, times mythicHealth and mythicDamage: a champion fights alone but has more tricks than an opener. (Until 0.18.2 they
+-- got the full increase and hit harder than the Duke.) The openers have R.pair, the Duke his own inMythic.
+R.mythicFor = { champion = { health = 0.90, damage = 0.88 } }
 R.extraTricks = { 'charge', 'flurry', 'prayer', 'ward', 'shell' } -- (Mythic: the first of these a boss does not know yet)
 
 -- THE POOL. Every run draws from it: R.draw lists how many of each tier, in order. A boss of your last run is not drawn
@@ -283,7 +286,7 @@ R.pool =
     {
         tier = 'final', name = 'Duke Malvorath', marks = 4, levels = 4, hp = 25000, damage = 130,
         look = 1846, flags = 159, size = 3, hitbox = 25, skills = 169, tricks = { 'shell', 'prayer', 'helpers', 'rage' }, hard = 'charge', new = true,
-        inHard = { health = 1.2, damage = 1.1, helperHit = 0.35 }, inMythic = { health = 1.35, damage = 1.25, helperHit = 0.4 }, -- (2026-12-26: five tricks and two helpers on top of the usual 1.3 and 1.2 were too much)
+        inHard = { health = 1.2, damage = 1.1, helperHit = 0.35 }, inMythic = { health = 1.3, damage = 1.15, helperHit = 0.35 }, -- (2026-12-26: five tricks and two helpers on top of the usual 1.3 and 1.2 were too much)
         moves = { xi.mobSkill.BLOODRAKE, xi.mobSkill.WINGS_OF_GEHENNA, xi.mobSkill.NOSFERATUS_KISS, xi.mobSkill.HELIOVOID },
         helper = { name = 'Grave Thrall', look = 564, flags = 131, size = 1, hitbox = 12, skills = 227 },
         phase = { say = 'turns to mist! Weapons hardly touch him for 15 seconds: use magic.', title = 'Mist: use magic!', phys = -2500, last = 15, later = { say = 'takes his body back, and his moves come faster.', title = 'He is back!', phys = 1000, regain = 20 } },
@@ -1339,8 +1342,9 @@ R.harden = function(boss, tier)
     end
 
     local own = (tier == 3 and boss.inMythic or boss.inHard) or {} -- (a boss may have its own)
-    copy.hp     = boss.hp * (own.health or mode.health)
-    copy.damage = boss.damage * (own.damage or mode.damage)
+    local soft = tier == 3 and R.mythicFor[boss.tier] or {}
+    copy.hp     = boss.hp * (own.health or mode.health * (soft.health or 1))
+    copy.damage = boss.damage * (own.damage or mode.damage * (soft.damage or 1))
     copy.helperHit = own.helperHit
     copy.levels = boss.levels + mode.levels
     copy.marks  = boss.marks * mode.marks
