@@ -1,12 +1,13 @@
 {
   "id": "boss_rush",
   "name": "Boss Rush",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "author": "redhairss",
   "description": "Public test: five named bosses back to back with your squad, each with tricks to stun, silence or outlast. Blessings between fights, a Hard mode, rival squads, and Relic Marks that pay for relic weapons and armor.",
   "supports": [
     "v0.5.8",
-    "v0.5.9"
+    "v0.5.9",
+    "v0.5.10"
   ],
   "modules": [
     "boss_rush"

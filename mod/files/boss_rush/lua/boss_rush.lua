@@ -30,7 +30,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.16.1'
+R.VERSION = '0.16.2'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.2 (28 December 2026)
+
+- Supports Forever v0.5.10. Nothing else changed.
+
 ## 0.16.1 (27 December 2026)
 
 - **Works on Forever v0.5.9.** That version makes monsters in a new way, so the bosses wouldn't have appeared on it. Still works on v0.5.8.
