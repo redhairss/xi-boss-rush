@@ -5,8 +5,11 @@ return
 {
     -- health       = 0.5,   -- boss HP: lower = shorter fights
     -- damage       = 1.2,   -- boss damage: higher = harder hits
-    -- hardHealth   = 1.3,   -- Hard mode, on top of that
+    -- hardHealth   = 1.3,   -- Heroic (it used to be called Hard), on top of that
     -- hardDamage   = 1.2,
+    -- mythicHealth = 1.5,   -- Mythic, the same
+    -- mythicDamage = 1.4,
+    -- allTiers     = true,  -- Heroic and Mythic open from the start
     -- minLevel     = 70,    -- lowest level that may start a run
     -- payTimes     = 1,     -- all marks times this: 2 = double, for who wants to gear many jobs
     -- firstJob     = 0,     -- marks for your first full clear on each job, on top: 60 = a set of relic armor at the casual prices

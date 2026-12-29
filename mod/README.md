@@ -2,7 +2,7 @@
 
 Five named bosses back to back with your squad. Each has tricks you have to stun, silence or outlast. Kills pay **Relic Marks**, which buy relic weapon upgrades and relic armor.
 
-> Version 0.17.0, tested on XI: Forever Offline v0.5.8, v0.5.9, v0.5.10. Played on a live server: full clears on Normal and on Hard with a Paladin at 75.
+> Version 0.18.0, tested on XI: Forever Offline v0.5.10. Played on a live server up to 0.17.0: full clears on Normal and on Hard with a Paladin at 75. What's new in 0.18.0 has only been tested with bots.
 
 **This is a public test.** The fights work, but they've only been balanced around one player and one squad, so I need to hear how they go for you. Back up your world before you turn it on, and see **Feedback** below.
 
@@ -13,9 +13,27 @@ Five named bosses back to back with your squad. Each has tricks you have to stun
 - **Two openers and two champions** are drawn at random from twelve bosses, then **Duke Malvorath** is always last. Sometimes a **rival squad** of four takes a champion's place.
 - Between bosses, everyone is healed and you get 25 seconds. You pick one of three **blessings**, small boosts for the whole squad until the run ends.
 - A full clear gets a **grade**, from S to C, for your time and how often somebody fell.
-- **Hard mode** has tougher bosses with one more trick each, for double marks.
+- Before each fight you're told **which boss is next and what it does**, and which of the blessings on offer help against it.
+- There are **three difficulties**, see below.
 - **Practice** lets you fight one boss of your choice, for no marks.
 - If you get knocked out, you're offered one Raise per run. Every lost run makes the next one a little easier, until you clear one.
+
+## Normal, Heroic, Mythic
+
+| | Normal | Heroic | Mythic |
+|---|---|---|---|
+| Boss health / damage | as always | 1.3x / 1.2x | 1.5x / 1.4x |
+| Tricks | the boss's own | one more | two more, some at the same time |
+| Marks for a full clear | 10 | 20 | 35 |
+| Opens after | level 70 | a clear on Normal | a clear on Heroic |
+
+Heroic is what used to be called Hard, and old clears count. On Heroic and Mythic every boss also does this:
+
+- **It changes at half health**, each in its own way. Widowglass sheds her plates: much faster, but weapons hurt her more.
+- **It turns on somebody who isn't your tank** for 7 seconds, hitting much softer. Heal them, or break it off with a stun or a hard hit.
+- **It makes a last stand at 10% health** and gets stronger every 6 seconds.
+
+On Mythic, **the two openers fight side by side**. Bring either one down first: the other gets faster. Together they skip the three things above.
 
 ## Tricks to watch for
 
@@ -27,6 +45,8 @@ Five named bosses back to back with your squad. Each has tricks you have to stun
 | Heal the tank! | It attacks in a flurry, then gets tired |
 | Helpers coming! | Kill them, or hold out for 45 seconds |
 | Berserk! | It hits harder and faster until it falls |
+| Protect them! | Heroic and Mythic: it's after somebody who isn't your tank |
+| Finish it! | Heroic and Mythic: its last stand |
 | Stop the cure! / Stun the thief! | From a rival squad |
 
 The full lines are in the chat. The urgent ones also show in your linkshell's color, for people who only watch that tab. Only players in the run see them. With [Mistglass](https://github.com/redhairss/mistglass) 0.16.2 or newer you get banners on the screen too.
@@ -50,7 +70,7 @@ You don't have to use it. Any squad can fight.
 | Command | |
 |---|---|
 | `!bossrush` | the menu |
-| `!bossrush start` / `hard` / `practice` | begin |
+| `!bossrush start` / `heroic` / `mythic` / `practice` | begin (`hard` still works, it's Heroic) |
 | `!bossrush squad` | a squad for Boss Rush |
 | `!bossrush marks` / `shop` / `armor` | your marks, relic weapons, relic armor |
 | `!bossrush report` | your last run in a few lines, without names, to send as feedback |
@@ -59,7 +79,7 @@ You don't have to use it. Any squad can fight.
 
 ## Relic Marks
 
-A Normal full clear pays 10 marks, or 20 on Hard. An S grade pays one more, and a clear without any blessings two more (both doubled on Hard). A relic weapon takes about 35 clears in all. That can be changed to about 20 or 60 in `!bossrush settings`. You need the starting relic in your inventory: marks pay for the upgrades, including materials, coins and waiting time.
+A full clear pays 10 marks on Normal, 20 on Heroic and 35 on Mythic. An S grade pays one more, and a clear without any blessings two more (both more on Heroic and Mythic). A relic weapon takes about 35 clears on Normal. That can be changed to about 20 or 60 in `!bossrush settings`. You need the starting relic in your inventory: marks pay for the upgrades, including materials, coins and waiting time.
 
 **Gearing many jobs?** Two settings make that shorter. Both are off as it comes:
 
@@ -88,7 +108,7 @@ Close the game first. Both ways use the launcher, so there are no files to copy 
 
 **Way 2: with the zip**
 
-1. Download `boss-rush-0.16.2.zip` from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
+1. Download the `boss-rush` zip from [Releases](https://github.com/redhairss/xi-boss-rush/releases/latest). Don't unzip it.
 2. In the launcher, open **OPTIONS > Mods**, press **Add a mod...** and pick the zip.
 3. When it asks "Turn it on now?", answer **No**.
 4. Find Boss Rush in the list, press **Turn on**, and say yes to its install script.
@@ -110,7 +130,7 @@ Playing with any mod on takes the shield off hardcore characters. That's the lau
 
 Please tell me how it went, good or bad, in the Discord post or under [Issues](https://github.com/redhairss/xi-boss-rush/issues). This helps the most:
 
-1. **Your job and level**, your squad's jobs, and Normal or Hard.
+1. **Your job and level**, your squad's jobs, and the difficulty.
 2. **What `!bossrush report` says** after the run.
 3. **Which boss felt too easy, too hard or unfair**, and why.
 4. Anything odd: a boss stuck in the ground, a win that didn't count, a message that made no sense.
@@ -121,7 +141,8 @@ I'd love to hear from people who **don't** play a tank, from co-op groups, and f
 
 - One run at a time on a server.
 - Several bosses have only been fought a few times.
-- Winning a rival squad on Hard hasn't been tested live yet.
+- Winning a rival squad on Heroic or Mythic hasn't been tested live yet.
+- Heroic's new parts and all of Mythic are new in 0.18.0, so their numbers are a first guess.
 
 ## Credits
 

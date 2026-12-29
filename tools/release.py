@@ -139,7 +139,7 @@ def main():
     if run(["git", "rev-parse", "-q", "--verify", "refs/tags/" + tag], capture_output=True).returncode == 0:
         fail(tag + " already exists: give a new --version")
     run(["git", "add", "-A"], check=True)
-    run(["git", "commit", "-q", "-m", "Boss Rush %s: tested on Forever %s" % (version, a.forever)], check=False)
+    run(["git", "commit", "-q", "-m", "Boss Rush %s: tested on Forever %s\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" % (version, a.forever)], check=False)
     run(["git", "tag", tag], check=True)
     run(["git", "push", "-q", "origin", "HEAD", tag], check=True)
     notes = "Supports XI: Forever Offline %s. See CHANGELOG.md for what changed." % ", ".join(sup)

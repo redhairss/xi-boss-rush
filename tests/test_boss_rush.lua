@@ -114,7 +114,7 @@ function M:setAllegiance(v) self.side = v end
 function M:spawn() self.up = true; self.hp = 3000 end
 function M:isSpawned() return self.up end
 function M:getTarget() return self.target end
-function M:updateEnmity(t) self.target = t end
+function M:updateEnmity(t) self.target = t; self:enmity(t); self.knows = self.knows or {}; self.knows[t.id] = true end
 function M:getWeaponDmg() return math.floor((self.lvl + 2) * (self.mm[xi.mobMod.BASE_DAMAGE_MULTIPLIER] or 100) / 100) + (self.mm[xi.mobMod.BASE_DAMAGE_MODIFIER] or 0) end
 function M:enmity(t) self.hate = self.hate or {}; self.hate[t.id] = self.hate[t.id] or { 0, 0 }; return self.hate[t.id] end
 function M:getCE(t) return self:enmity(t)[1] end
@@ -187,8 +187,8 @@ for _, b in ipairs(R.pool) do
     for _, k in ipairs({ b, b.helper }) do
         check(#k.name <= 15, k.name .. ': name fits'); check(lists[k.skills], k.name .. ': skill list exists')
     end
-    for _, h in ipairs({ false, true }) do
-        local c = h and R.harden(b) or b
+    for h = 1, 3 do
+        local c = h > 1 and R.harden(b, h) or b
         for _, t in ipairs(c.tricks) do check(R.start[t] and R.tricks[t] and R.mixedTricks[t], b.name .. ': trick ' .. tostring(t)) end
     end
 end
@@ -250,7 +250,7 @@ end end end
 -- 3 full runs
 for _, hard in ipairs({ false, true }) do
     local told = {}; xi.lifeStats = { bossRush = function(p, what, h, v) assert(p == players[p.id] and h == hard); told[#told + 1] = what .. (what == 'clear' and (v > 0 and '' or '?') or '') end }
-    reset(); local k = squad(6); cmd(k, hard and 'hard' or 'start'); check(k.zone == ARENA, 'on the island')
+    reset(); local k = squad(6); k.vars['[BossRush]Clears'] = 1; cmd(k, hard and 'hard' or 'start'); check(k.zone == ARENA, 'on the island')
     local names = {}
     for i = 1, 5 do local m = untilBoss(); names[m.name] = true; m:hurt(1e6); tick() end
     check(table.concat(told, ' ') == 'run down down down down down clear', 'told to the stats: ' .. table.concat(told, ' ')); xi.lifeStats = nil
@@ -416,7 +416,7 @@ do
     for _, b in ipairs(R.pool) do for _, hard in ipairs({ false, true }) do
         reset(); local p = squad(6); local marks0 = p:getCharVar('[BossRush]Marks')
         cmd(p, 'practice'); check(menuPick(p, b.tier == 'opener' and 'Openers' or b.tier == 'champion' and 'Champions' or 'The last boss'), 'tier menu')
-        check(menuPick(p, b.name) and menuPick(p, hard and 'Hard' or 'Normal'), 'pick ' .. b.name)
+        check(menuPick(p, b.name) and menuPick(p, hard and 'Heroic' or 'Normal'), 'pick ' .. b.name)
         check(R.run and #R.run.bosses == 1 and R.run.practice and R.lastRun == nil, 'one boss, the draw is untouched')
         local m = untilBoss(); check(m and m.name == b.name, 'the boss picked'); check(#R.run.fight.plan == #R.planFor(hard and R.harden(b) or b), 'its tricks')
         xi.lifeStats = { bossRush = function() check(false, 'practice is not counted') end }
@@ -463,7 +463,7 @@ do
     svars['[BossRush]Strength'] = 1; check(grade(0, 500) == 'A', 'weaker bosses, less time'); svars = {}
     -- falls are counted once each, the best grade is kept
     reset(); p = squad(6); cmd(p, 'start'); local m = untilBoss(); p.party[2].hp, p.party[2].accepts = 0, false; tick(5); p.party[2].hp = 1200; tick(2); p.party[2].hp = 0; tick(2); p.party[2].hp = 1200; m:hurt(1e6); tick(); check(R.run.falls == 2, 'two falls: ' .. R.run.falls)
-    for _ = 2, 5 do untilBoss():hurt(1e6); tick() end; check(said(p, 'Grade B!') and said(p, '2 falls') and p.vars['[BossRush]Best'] == 2 and p.vars['[BossRush]Marks'] == 12, 'grade B'); p.said = {}; cmd(p, 'marks'); check(said(p, 'Best grade: Normal B, Hard none yet.'), 'told')
+    for _ = 2, 5 do untilBoss():hurt(1e6); tick() end; check(said(p, 'Grade B!') and said(p, '2 falls') and p.vars['[BossRush]Best'] == 2 and p.vars['[BossRush]Marks'] == 12, 'grade B'); p.said = {}; cmd(p, 'marks'); check(said(p, 'Best grade: Normal B, Heroic none yet, Mythic none yet.'), 'told')
     tick(12); p.said = {}; cmd(p, 'report'); check(said(p, 'Boss Rush ' .. R.VERSION .. ', Normal, strength standard') and said(p, 'DRK75 WHM75 PLD75') and said(p, 'Grade B') and said(p, 'Falls: 2') and #p.said == 7, 'the report'); for _, l in ipairs(p.said) do check(#l <= 150, 'fits the chat: ' .. #l) end
     local fresh = new('Fresh', 1); cmd(fresh, 'report'); check(said(fresh, 'No run to report yet'), 'nothing to report')
     -- the approved bosses are as they were
@@ -476,8 +476,8 @@ for _, b in ipairs(R.pool) do
     local h, own = R.harden(b), b.name == 'Duke Malvorath'
     check(math.abs(h.hp - b.hp * (own and 1.2 or 1.3)) < 1 and math.abs(h.damage - b.damage * (own and 1.1 or 1.2)) < 1 and h.helperHit == (own and 0.35 or nil) and not b.helperHit, 'hard: ' .. b.name)
 end
-do local seen = {}; for _, l in ipairs(logged) do for _, w in ipairs({ 'wind-up stunned at', 'wind-up broken by damage at', 'wind-up not stopped at', 'fell at', 'helpers at', '. Hard. Events', '. Normal. Events' }) do if l:find(w, 1, true) then seen[w] = true end end end
-    for _, w in ipairs({ 'wind-up not stopped at', 'helpers at', 'fell at', '. Hard. Events', '. Normal. Events' }) do check(seen[w], 'in the log: ' .. w) end end
+do local seen = {}; for _, l in ipairs(logged) do for _, w in ipairs({ 'wind-up stunned at', 'wind-up broken by damage at', 'wind-up not stopped at', 'fell at', 'helpers at', '. Heroic. Events', '. Normal. Events' }) do if l:find(w, 1, true) then seen[w] = true end end end
+    for _, w in ipairs({ 'wind-up not stopped at', 'helpers at', 'fell at', '. Heroic. Events', '. Normal. Events' }) do check(seen[w], 'in the log: ' .. w) end end
 -- the way it comes: the timer only, and it goes when there is nothing to count
 do R.settings.screenBars = false; local k = squad(6); R.begin(k, false); local b = untilBoss(); check(not k.shown, 'no timer while it waits'); b:hurt(1e6); tick(); check(k.shown and k.shown.countdown and k.shown.countdown <= 25, 'the rest is counted')
     tick(20); check(not k.shown or R.run.phase ~= 'fight' or k.shown.countdown, 'then gone'); cmd(k, 'leave'); check(not k.shown, 'nothing left'); R.settings.screenBars = true; reset() end
@@ -490,7 +490,7 @@ do local set = R.settings; local M, JV = '[BossRush]Marks', '[BossRush]Jobs'
     p = run1(7, true, 2, 60, 128); check(p.vars[M] == 44 and p.vars[JV] == 128, 'once a job ' .. p.vars[M]); p = run1(20, false, 2, 60, 128); check(p.vars[M] == 22 + 60 and p.vars[JV] == 128 + 2 ^ 20, 'another job, Normal ' .. p.vars[M])
     p = run1(7, false, 1.5, 0); check(p.vars[M] == math.floor(p.vars[M]) and p.vars[M] >= 16, 'whole marks ' .. p.vars[M])
     set.payTimes, set.firstJob = 2, 60; p.vars[JV] = 128; cmd(p, 'marks'); check(said(p, 'still open: WAR MNK WHM BLM RDM THF DRK'), 'what is left'); p.vars[JV] = 2 ^ 21 - 2; cmd(p, 'marks'); check(said(p, 'on every job!'), 'all done')
-    R.startMenu(p); check(p.menu.options[1][1] == 'Normal (20 marks)' and p.menu.options[2][1] == 'Hard (40 marks)', 'the menu says so')
+    R.startMenu(p); check(p.menu.options[1][1] == 'Normal (20 marks)' and p.menu.options[2][1] == 'Heroic (40 marks)' and p.menu.options[3][1] == 'Mythic (clear Heroic first)', 'the menu says so: ' .. p.menu.options[1][1] .. ', ' .. p.menu.options[2][1] .. ', ' .. p.menu.options[3][1])
     reset(); p = squad(6); p.job = 7; R.practiceMenu(p); R.begin(p, true, R.pool[1]); untilBoss():hurt(1e6); tick(); check(not p.vars[M] and not p.vars[JV], 'practice pays nothing'); tick(15)
     k.items, k.vars = {}, { [M] = 95 }; k.job = 8; check(R.armorFor(k)[1].cost == 15, 'prices stay'); set.payTimes, set.firstJob = 1, 0; reset() end
 -- 13 rival squads
@@ -549,9 +549,62 @@ do
     -- the draw: about a quarter of the runs, one champion's place, never twice in a row; the menu; a whole run pays the same
     reset(); R.rivalChance = 1; local a = R.drawBosses(); local b = R.drawBosses(); local function has(l) local c = 0; for i, x in ipairs(l) do if x.squad then c = c + 1; check(i == 3 or i == 4, 'a champion\'s place') end end return c end; check(#a == 5 and has(a) == 1 and has(b) == 0, 'not twice in a row')
     R.rivalChance = CHANCE; local met = 0; for _ = 1, 2000 do R.lastRun = nil; met = met + has(R.drawBosses()) end; check(CHANCE == 0.25 and met > 400 and met < 600, 'one in four: ' .. met)
-    reset(); p = squad(6); cmd(p, 'practice'); check(menuPick(p, 'A rival squad') and menuPick(p, 'Hard') and R.run.practice and R.run.isHard and R.run.bosses[1].squad, 'the practice menu')
+    reset(); p = squad(6); cmd(p, 'practice'); check(menuPick(p, 'A rival squad') and menuPick(p, 'Heroic') and R.run.practice and R.run.isHard and R.run.bosses[1].squad, 'the practice menu')
     reset(); R.rivalChance = 1; p = squad(6); cmd(p, 'start'); for _ = 1, 5 do local w = 0; while not R.run.fight do tick(); w = w + 1; assert(w < 100) end; if R.run.fight.foes then for _, m in pairs(foes()) do m:hurt(1e6) end else boss():hurt(1e6) end; tick() end; check(R.run.phase == 'done' and p.vars['[BossRush]Marks'] == 13 and said(p, 'Raven Company falls! +2'), 'the same marks'); tick(12); p.said = {}; cmd(p, 'report'); check(said(p, 'Raven Company: beaten'), 'in the report'); R.rivalChance = 0
     local rl = 0; for _, l in ipairs(logged) do if l:find('[boss_rush] rivals: ', 1, true) then rl = rl + 1 end end; check(rl > 10, 'in the log')
+end
+for _, l in ipairs(logged) do check(not l:find('[boss_rush]', 1, true) or l:find('upgraded') or l:find('bought') or l:find('fight: ') or l:find('rivals: '), 'log: ' .. l) end
+-- 14 the three difficulties (0.18.0)
+do
+    R.rivalChance = 0; local V = { C = '[BossRush]Clears', H = '[BossRush]BestHard', M = '[BossRush]BestMythic', K = '[BossRush]Marks' }
+    -- Normal has none of it
+    for _, b in ipairs(R.pool) do for _, one in ipairs(R.planFor(b)) do check(not ({ phase = 1, call = 1, stand = 1 })[one.name], b.name .. ': Normal stays') end
+        check(b.phase and #b.phase.title <= 16 and (not b.phase.later or #b.phase.later.title <= 16) and (b.phase.last == nil) == (b.phase.later == nil), b.name .. ': its phase')
+        for tier = 2, 3 do local c, n = R.harden(b, tier), {}; for _, o in ipairs(R.planFor(c)) do n[o.name] = (n[o.name] or 0) + 1 end; check(n.phase == 1 and n.stand == 1 and n.call == tier - 1, b.name .. ': plan on ' .. R.modes[tier]); check(#c.tricks == #b.tricks + tier - 1, b.name .. ': tricks on ' .. R.modes[tier]) end end
+    -- what opens when
+    reset(); local p = squad(6); cmd(p, 'heroic'); check(not R.run and said(p, 'Heroic opens after a full clear on Normal'), 'heroic is shut'); cmd(p, 'mythic'); check(not R.run and said(p, 'Mythic opens after a full clear on Heroic'), 'mythic is shut')
+    R.settings.allTiers = true; check(R.isOpen(p, 3), 'the owner can open all'); R.settings.allTiers = false
+    p.vars[V.H] = 2; check(R.isOpen(p, 3), 'an old Hard clear opens Mythic'); p.vars[V.H] = nil
+    local function clear(word) p.said = {}; cmd(p, word); check(R.run, word .. ' starts'); local n = 0; while R.run and R.run.phase ~= 'done' do local m = untilBoss(); m:hurt(1e6); tick(); n = n + 1; assert(n < 12) end; tick(15) end
+    clear('start'); check(said(p, 'Heroic is open for you now!') and p.vars[V.K] == 13, 'Normal opens Heroic'); local had = p.vars[V.K]
+    clear('heroic'); check(said(p, 'Mythic is open for you now!') and p.vars[V.K] - had == 26, 'Heroic opens Mythic'); had = p.vars[V.K]
+    clear('mythic'); check(p.vars[V.M] and p.vars[V.K] - had >= 35 and p.vars[V.K] == math.floor(p.vars[V.K]), 'Mythic pays: ' .. p.vars[V.K] - had); p.said = {}; cmd(p, 'report'); check(said(p, ', Mythic, strength'), 'in the report')
+    -- two at once: together, either first, one report line, the other fights on, a wipe takes both
+    for _, first in ipairs({ 'lead', 'twin' }) do
+        reset(); p = squad(6); p.vars[V.H] = 1; cmd(p, 'mythic'); check(#R.run.bosses == 4 and R.run.bosses[1].twin, 'four fights'); untilBoss(); local f = R.run.fight; local a, b = mobs[f.id], mobs[f.twin.id]
+        check(a.up and b.up and a ~= b and said(p, 'at its side!'), 'both stand'); a:hurt(1); tick(); check(a.target and b.target, 'both come'); (first == 'lead' and a or b):hurt(1e6); tick(2)
+        local left = first == 'lead' and b or a; check(R.run.phase == 'fight' and mobs[R.run.fight.id] == left and left.up and said(p, 'fights on alone'), 'one left: ' .. first); check(left.mods[xi.mod.HASTE_ABILITY] == R.pair.alone, 'and faster'); left:hurt(1e6); tick(); check(R.run.phase == 'rest' and #R.run.log == 1 and R.run.log[1].name:find(' and ', 1, true), 'both down')
+    end
+    reset(); p = squad(6); p.vars[V.H] = 1; cmd(p, 'mythic'); untilBoss(); local f = R.run.fight; local a, b = mobs[f.id], mobs[f.twin.id]; a:hurt(1); tick(); for _, q in ipairs(p.party) do q.hp, q.accepts = 0, false end; tick(); check(R.run.phase == 'lost' and not a.up and not b.up, 'a wipe clears both')
+    reset(); p = squad(6); p.vars[V.H] = 1; cmd(p, 'mythic'); untilBoss(); f = R.run.fight; a, b = mobs[f.id], mobs[f.twin.id]; cmd(p, 'leave'); check(not a.up and not b.up, 'leaving clears both')
+    -- the call: off the tank and softer, back again; a stun or a hard hit ends it; not for one alone
+    local function lone(name, tier, n) reset(); for i = #spawned, 1, -1 do spawned[i] = nil end; local q = squad(n or 6); local x; for _, o in ipairs(R.pool) do if o.name == name then x = o end end; R.begin(q, tier, x); local m = untilBoss(); m:hurt(1); tick(); return q, m, R.run.fight, R.run.bosses[1] end
+    for _, how in ipairs({ 'time', 'stun', 'hit' }) do
+        local q, m, fight, x = lone('Brokk Mudfist', 2); fight.plan = { { name = 'call', at = 100 } }; local key = xi.mobMod.BASE_DAMAGE_MULTIPLIER; local full = m.mm[key]; tick()
+        check(fight.call and m.target == fight.call.prey and m.target:getMainJob() ~= xi.job.PLD and m.mm[key] == math.floor(full * R.call.soft), 'the call: ' .. how)
+        if how == 'stun' then m:gain(xi.effect.STUN); m.fx = {}; tick() elseif how == 'hit' then m:hurt(math.ceil(m.maxhp * 0.07)); tick() else tick(4) end
+        check(not fight.call and m.mm[key] == full and said(q, how == 'time' and 'turns back to your tank' or 'You broke it off!'), 'the call is over: ' .. how)
+    end
+    do local q, m, fight = lone('Brokk Mudfist', 2, 1); fight.plan = { { name = 'call', at = 100 } }; tick(); check(not fight.call, 'not for one alone') end
+    -- the last stand stops growing
+    do local q, m, fight = lone('Brokk Mudfist', 2); fight.plan = { { name = 'stand', at = 100 } }; tick(30); check(fight.stand.times == R.stand.times and m.mods[xi.mod.HASTE_ABILITY] == R.stand.haste * R.stand.times and m.mods[xi.mod.ATTP] == R.stand.attack * R.stand.times, 'the last stand has an end') end
+    -- phases: Skarnwing flies and comes down
+    do local q, m, fight = lone('Skarnwing', 2); fight.plan = { { name = 'phase', at = 100 } }; tick(); check(m.mods[xi.mod.UDMGPHYS] == -2500 and m.mods[xi.mod.UDMGMAGIC] == 2500, 'in the air'); tick(11); check(m.mods[xi.mod.UDMGPHYS] == 1500 and m.mods[xi.mod.UDMGMAGIC] == 0, 'down again') end
+    -- two at once on Mythic only, and never two that need a stun
+    for tier = 2, 3 do local q, m, fight = lone('Brokk Mudfist', tier); fight.plan = { { name = 'charge', at = 100 }, { name = 'flurry', at = 100 }, { name = 'prayer', at = 100 } }; tick(2); check((fight.flurry ~= nil) == (tier == 3) and fight.charge and not fight.prayer, 'on top of each other: ' .. R.modes[tier]) end
+    -- every boss, on Mythic, alone and with six, to the end
+    for _, x in ipairs(R.pool) do for _, n in ipairs({ 1, 6 }) do
+        local q, m = lone(x.name, 3, n); local steps, both = 0, false
+        while R.run and R.run.phase == 'fight' and steps < 500 do steps = steps + 1; if m:isAlive() then m:hurt(math.ceil(m:getMaxHP() * 0.01)) end; both = both or ((m.mods[xi.mod.UDMGPHYS] or 0) < 0 and (m.mods[xi.mod.UDMGMAGIC] or 0) < 0); tick() end
+        check(R.run and R.run.phase == 'done' and not both, x.name .. ' on Mythic x' .. n); check(said(q, x.phase.say) and said(q, 'makes a last stand!') and (n == 1 or said(q, 'turns on ')), x.name .. ': all of it was seen'); tick(12); for _, s in ipairs(spawned) do assert(not s.up, 'left standing ' .. s.name) end
+    end end
+    -- the change at half health and the last stand don't wait behind other tricks, and a guard ends with the change
+    do local q, m, fight, x = lone('Widowglass', 3); fight.plan = { { name = 'call', at = 60 }, { name = 'phase', at = 50 }, { name = 'shell', at = 45 }, { name = 'stand', at = 10 } }; fight.shell = { step = 'shut', till = T + 100 }; m.hp = math.floor(m.maxhp * 0.45); tick()
+        check(said(q, x.phase.say) and not fight.shell and not fight.call and m.mods[xi.mod.UDMGPHYS] == 2500, 'the change comes first'); m.hp = math.floor(m.maxhp * 0.08); tick(); check(fight.stand, 'and so does the last stand') end
+    -- the tank holds both of two, also the one it never hit
+    reset(); p = squad(6); p.vars[V.H] = 1; cmd(p, 'mythic'); untilBoss(); f = R.run.fight; b = mobs[f.twin.id]; local tank, mate = R.tankOf(p.party), p.party[4]; b.setCE = function(self, t, v) if self.knows and self.knows[t.id] then M.setCE(self, t, v) end end; tank.engaged = true; mobs[f.id]:hurt(1); b:updateEnmity(mate); b:setCE(mate, 900); tick(2); check(b:getCE(tank) > 900, 'the tank holds the second one too: ' .. b:getCE(tank))
+    -- the next boss is told before the blessing
+    reset(); p = squad(6); cmd(p, 'start'); untilBoss():hurt(1e6); tick(); check(said(p, 'Coming up: ' .. R.run.bosses[2].intro), 'told what comes'); for _, x in ipairs(R.pool) do for _, h in pairs(R.helps) do for _, name in ipairs(h) do local ok; for _, bl in ipairs(R.blessings) do ok = ok or bl.name == name end; check(ok, 'a real blessing: ' .. name) end end; check(#R.goodAgainst(x, { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }) > 0, x.name .. ': something helps') end
 end
 for _, l in ipairs(logged) do check(not l:find('[boss_rush]', 1, true) or l:find('upgraded') or l:find('bought') or l:find('fight: ') or l:find('rivals: '), 'log: ' .. l) end
 print = realprint; print(string.format('%d passed, %d failed', passed, failed)); os.exit(failed == 0 and 0 or 1)

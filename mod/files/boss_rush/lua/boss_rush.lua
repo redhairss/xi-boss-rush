@@ -12,7 +12,8 @@
 --
 --   !bossrush          the menu (also: talk to the Rush Marshal in Ru'Lude Gardens)
 --   !bossrush start    begin a run, from any city
---   !bossrush hard     the same in Hard mode: tougher bosses with more tricks, double marks
+--   !bossrush heroic   tougher bosses that change at half health, double marks (also: !bossrush hard)
+--   !bossrush mythic   tougher again, the two openers at once, 35 marks
 --   !bossrush practice fight one boss of your choice, for no marks
 --   !bossrush settings change the grind and the boss strength in the game (the owner of the world only)
 --   !bossrush squad    change your squad mates' jobs and gambits for Boss Rush (boss_rush_squads.lua; it asks first)
@@ -30,7 +31,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.17.0'
+R.VERSION = '0.18.0'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change
@@ -49,11 +50,17 @@ R.settings =
 
     strength   = 'standard', -- one of R.strengths below, on top of health and damage
 
-    -- Hard mode, on top of all that
+    -- Heroic (called Hard before 0.18.0, so its settings still are), on top of all that
     hardHealth = 1.3,
     hardDamage = 1.2,
     hardLevels = 2,
     hardMarks  = 2,    -- marks times this
+    -- Mythic, the same way
+    mythicHealth = 1.5,
+    mythicDamage = 1.4,
+    mythicLevels = 3,
+    mythicMarks  = 3.5,
+    allTiers     = false, -- true: Heroic and Mythic are open from the start
 
     -- Every lost run makes the next one this much easier, up to easeMax times. A full clear sets it back.
     easeStep   = 0.06,
@@ -127,7 +134,7 @@ R.blessings =
 }
 
 -- GRADES, for a full clear: the time of the five fights together (rests don't count) and how often anybody fell.
--- par: seconds for each tier in a normal run at standard strength. Hard mode and a changed strength move it along.
+-- par: seconds for each tier in a normal run at standard strength. The difficulty and a changed strength move it along.
 R.par    = { opener = 90, champion = 125, final = 160 }
 R.grades =
 {
@@ -162,12 +169,28 @@ R.armorPrices =
     hardcore = { 25, 40, 25, 25, 25, 20 }, -- a set: 160
 }
 
+-- THE THREE DIFFICULTIES. Normal is the run as it always was. On Heroic and Mythic every boss also changes at half health (its
+-- phase below), turns on one of your squad now and then (call) and makes a last stand. On Mythic it has two more tricks,
+-- may use two at once, and the two openers come together.
+R.modes = { 'Normal', 'Heroic', 'Mythic' }
+--   call    at: HP percent on Heroic; more: on Mythic also here; last: seconds; soft: how hard it hits meanwhile (it is not the tank who
+--           is hit); breakAt: how much of its health breaks it off, and so does a stun
+--   stand   at: HP percent; every so many seconds it gets faster (haste, hundredths of a percent) and stronger, at most `times` times
+--   pair    the two openers of a Mythic run: how much HP and damage each has; alone: the haste of the one who is left
+R.call  = { at = 35, more = 62, last = 7, soft = 0.35, breakAt = 0.06, squad = 3 }
+R.stand = { at = 10, every = 6, haste = 400, attack = 5, times = 5 }
+R.pair  = { health = 0.65, damage = 0.6, alone = 1000, par = 150 }
+R.extraTricks = { 'charge', 'flurry', 'prayer', 'ward', 'shell' } -- (Mythic: the first of these a boss does not know yet)
+
 -- THE POOL. Every run draws from it: R.draw lists how many of each tier, in order. A boss of your last run is not drawn
 -- again right away, except the final one. To add a boss, copy a line, give it a new name and pick its tier.
 --   name    at most 15 letters (the game cuts longer ones)
 --   hp      for a full party of six at level 75
 --   look, flags, size, hitbox   the model, as in data/zones/*/mobs.yaml
---   tricks  what it does, from R.tricks; hard is the one more it gets in Hard mode
+--   tricks  what it does, from R.tricks; hard is the one more it gets on Heroic and Mythic
+--   phase   Heroic and Mythic, at half health: say (the chat), title (at most 16 letters); haste, regain, attack: added; phys, magic: how
+--           much more damage it takes from now on (hundredths of a percent); trick: starts right away; drop: a trick it gives up;
+--           last and later: only for so many seconds, then this instead
 --   skills  the list of moves it uses (data/mob_skill_lists.yaml)
 --   moves   only these moves instead, where the list has some that end a fight on the spot (Doom, charm, 20 times damage)
 R.draw = { 'opener', 'opener', 'champion', 'champion', 'final' }
@@ -178,27 +201,33 @@ R.pool =
     {
         tier = 'opener', name = 'Zu\'Vho Ironback', marks = 1, levels = 1, hp = 16000, damage = 125,
         look = 782, flags = 157, size = 2, hitbox = 17, skills = 202, tricks = { 'shell' }, hard = 'rage',
+        phase = { say = 'throws off his shell! He is faster now, but weapons hurt him more.', title = 'Shell is off!', haste = 1000, phys = 2000, drop = 'shell' },
         intro = 'Zu\'Vho Ironback pulls into his shell. Weapons do half damage: use magic, or wait for it to crack.',
     },
     {
         tier = 'opener', name = 'Warlord Gashbuk', marks = 1, levels = 2, hp = 17000, damage = 140,
         look = 1011, flags = 1181, size = 2, hitbox = 17, skills = 189, tricks = { 'rage' }, hard = 'charge',
+        phase = { say = 'beats his war drum! His special moves come faster.', title = 'War drum!', regain = 50 },
         intro = 'Warlord Gashbuk goes berserk near death. Save your cures and big hits for the end.',
     },
     {
         tier = 'opener', name = 'Old Tidebreaker', marks = 1, levels = 1, hp = 16000, damage = 125,
         look = 357, flags = 157, size = 2, hitbox = 16, skills = 77, tricks = { 'ward' }, hard = 'shell',
+        phase = { say = 'drinks up the foam and swells! He hits harder, but magic hurts him more.', title = 'Use magic now!', attack = 15, magic = 2500, drop = 'ward' },
         intro = 'Old Tidebreaker blows a ward of foam that halves magic. Weapons go straight through it.',
     },
     {
         tier = 'opener', name = 'Mourning Ossric', marks = 1, levels = 1, hp = 15000, damage = 125,
         look = 2389, flags = 157, size = 2, hitbox = 13, skills = 227, tricks = { 'rise' }, hard = 'flurry', new = true,
         moves = { xi.mobSkill.MEMENTO_MORI, xi.mobSkill.SILENCE_SEAL, xi.mobSkill.ENVOUTEMENT },
+        helper = { name = 'Mourner', look = 564, flags = 131, size = 1, hitbox = 12, skills = 227 },
+        phase = { say = 'mourns aloud, and the dead answer!', title = 'The dead rise!', trick = 'helpers' },
         intro = 'Mourning Ossric gets back up once when he is nearly beaten. Finish him fast to skip it.',
     },
     {
         tier = 'opener', name = 'Brokk Mudfist', marks = 1, levels = 2, hp = 17000, damage = 125,
         look = 1355, flags = 133, size = 2, hitbox = 13, skills = 59, tricks = { 'charge' }, hard = 'rage',
+        phase = { say = 'loses his temper!', title = 'Temper!', haste = 500, trick = 'charge' },
         intro = 'Brokk Mudfist winds up for big moves. Stun him or hit him hard to knock the wind out of him.',
     },
 
@@ -206,40 +235,47 @@ R.pool =
     {
         tier = 'champion', name = 'Kuu Zhaa Vesper', marks = 2, levels = 2, hp = 18000, damage = 130,
         look = 781, flags = 157, size = 2, hitbox = 17, skills = 360, tricks = { 'prayer' }, hard = 'ward',
+        phase = { say = 'sings a battle hymn and strikes in time with it!', title = 'Battle hymn!', regain = 30, trick = 'flurry' },
         intro = 'Kuu Zhaa Vesper prays to heal. Silence, stun, or plain hard hitting breaks the prayer.',
     },
     {
         tier = 'champion', name = 'Blastix Bigfuse', marks = 2, levels = 3, hp = 20000, damage = 135,
         look = 718, flags = 133, size = 2, hitbox = 34, skills = 1172, tricks = { 'helpers' }, hard = 'charge',
         helper = { name = 'Fuse Runt', look = 718, flags = 133, size = 1, hitbox = 12, skills = 133 },
+        phase = { say = 'lights every fuse at once! Special moves come much faster, but he forgets to guard himself.', title = 'Fuses are lit!', regain = 60, phys = 1000, magic = 1000 },
         intro = 'Blastix Bigfuse throws bombs and whistles for help. The helpers run off after a while.',
     },
     {
         tier = 'champion', name = 'Skarnwing', marks = 2, levels = 3, hp = 20000, damage = 130,
         look = 2391, flags = 157, size = 2, hitbox = 45, skills = 266, tricks = { 'flurry' }, hard = 'rage', new = true,
         moves = { xi.mobSkill.STORM_WING, xi.mobSkill.REAVING_WIND },
+        phase = { say = 'takes to the air! Weapons hardly reach it for 20 seconds: use magic.', title = 'It is flying!', phys = -2500, magic = 2500, last = 20, later = { say = 'crashes down! Weapons hurt it more from now on.', title = 'It is down!', phys = 1500 } },
         intro = 'Skarnwing attacks in a flurry, then tires. Keep your tank healed until it slows down.',
     },
     {
         tier = 'champion', name = 'Widowglass', marks = 2, levels = 3, hp = 19000, damage = 130,
         look = 313, flags = 157, size = 2, hitbox = 16, skills = 236, tricks = { 'shell', 'helpers' }, hard = 'flurry', new = true,
         helper = { name = 'Glass Hatchling', look = 313, flags = 131, size = 1, hitbox = 13, skills = 236 },
+        phase = { say = 'sheds her plates! She is much faster now, but weapons hurt her more.', title = 'Plates are off!', haste = 1200, phys = 2500, drop = 'shell' },
         intro = 'Widowglass hardens her plates and calls her young. The plates crack and the young run off.',
     },
     {
         tier = 'champion', name = 'Galecrown', marks = 2, levels = 3, hp = 20000, damage = 130,
         look = 336, flags = 157, size = 2, hitbox = 36, skills = 1004, tricks = { 'ward', 'flurry' }, hard = 'charge',
+        phase = { say = 'calls a storm! Hold out for 20 seconds.', title = 'Storm: hold out!', haste = 2000, last = 20, later = { say = 'has no wind left! Everything hurts it more from now on.', title = 'No wind left!', haste = -2000, phys = 1500, magic = 1500 } },
         intro = 'Galecrown hides behind a wall of wind that halves magic, then strikes in a flurry.',
     },
     {
         tier = 'champion', name = 'Jorund Skybane', marks = 2, levels = 3, hp = 21000, damage = 130,
         look = 739, flags = 157, size = 2, hitbox = 45, skills = 127, tricks = { 'charge', 'rage' }, hard = 'shell', new = true,
+        phase = { say = 'throws away caution! He hits harder, and everything hurts him more.', title = 'No more caution!', attack = 15, phys = 1500, magic = 1500 },
         intro = 'Jorund Skybane winds up for big moves and goes berserk near death. Stun is your friend.',
     },
     {
         tier = 'champion', name = 'Thunderhoof', marks = 2, levels = 4, hp = 22000, damage = 130,
         look = 2226, flags = 157, size = 2, hitbox = 29, skills = 51, tricks = { 'charge', 'flurry' }, hard = 'rage', new = true,
         moves = { xi.mobSkill.RAMPANT_STANCE, xi.mobSkill.WRATH_OF_ZEUS },
+        phase = { say = 'runs with lightning! It is faster, but magic hurts it more.', title = 'Lightning!', haste = 1000, magic = 2500 },
         intro = 'Thunderhoof winds up for big moves, then attacks in a flurry.',
     },
 
@@ -247,9 +283,10 @@ R.pool =
     {
         tier = 'final', name = 'Duke Malvorath', marks = 4, levels = 4, hp = 25000, damage = 130,
         look = 1846, flags = 159, size = 3, hitbox = 25, skills = 169, tricks = { 'shell', 'prayer', 'helpers', 'rage' }, hard = 'charge', new = true,
-        inHard = { health = 1.2, damage = 1.1, helperHit = 0.35 }, -- (2026-12-26: five tricks and two helpers on top of the usual 1.3 and 1.2 were too much)
+        inHard = { health = 1.2, damage = 1.1, helperHit = 0.35 }, inMythic = { health = 1.35, damage = 1.25, helperHit = 0.4 }, -- (2026-12-26: five tricks and two helpers on top of the usual 1.3 and 1.2 were too much)
         moves = { xi.mobSkill.BLOODRAKE, xi.mobSkill.WINGS_OF_GEHENNA, xi.mobSkill.NOSFERATUS_KISS, xi.mobSkill.HELIOVOID },
         helper = { name = 'Grave Thrall', look = 564, flags = 131, size = 1, hitbox = 12, skills = 227 },
+        phase = { say = 'turns to mist! Weapons hardly touch him for 15 seconds: use magic.', title = 'Mist: use magic!', phys = -2500, last = 15, later = { say = 'takes his body back, and his moves come faster.', title = 'He is back!', phys = 1000, regain = 20 } },
         intro = 'Duke Malvorath, lord of the vampyrs, drinks your blood to heal and knows half the tricks on this island.',
     },
 }
@@ -257,7 +294,7 @@ R.pool =
 -- RIVAL SQUADS: now and then a squad of adventurers stands in for one of the two champions. All of them have to fall, in
 -- any order. hp is all of them together (part: whose share is whose), damage as above (hit: each one's share of it).
 --   job   PLD  while it stands near them, the others take less damage (guard)
---         WHM  casts cures on the weakest of them; stun it, silence it or bring it down. In Hard mode it raises one, once
+--         WHM  casts cures on the weakest of them; stun it, silence it or bring it down. On Heroic and Mythic it raises one, once
 --         BLM  casts at anybody, and every third time at everybody around its target
 --         THF  slips past your tank for a few seconds and goes for somebody else; a stun ends it
 -- The last one standing fights faster.
@@ -388,7 +425,7 @@ end
 -----------------------------------
 -- Small helpers
 -----------------------------------
-local VAR  = { MARKS = '[BossRush]Marks', EASE = '[BossRush]Ease', CLEARS = '[BossRush]Clears', BEST = '[BossRush]Best', BEST_HARD = '[BossRush]BestHard', JOBS = '[BossRush]Jobs' }
+local VAR  = { MARKS = '[BossRush]Marks', EASE = '[BossRush]Ease', CLEARS = '[BossRush]Clears', BEST = '[BossRush]Best', BEST_HARD = '[BossRush]BestHard', BEST_MYTHIC = '[BossRush]BestMythic', JOBS = '[BossRush]Jobs' }
 local BACK = { ZONE = '[BossRush]Zone', X = '[BossRush]X', Y = '[BossRush]Y', Z = '[BossRush]Z', ROT = '[BossRush]Rot' }
 
 local function now()
@@ -406,6 +443,27 @@ end
 -- What a reward is worth here (the shops' prices never go through this).
 local function pay(marks)
     return math.floor(marks * math.max(0, R.settings.payTimes) + 0.5)
+end
+
+-- What a difficulty does with health, damage, levels and marks. 1 Normal, 2 Heroic, 3 Mythic.
+local function modeOf(tier)
+    local set = R.settings
+    if tier == 3 then
+        return { health = set.mythicHealth, damage = set.mythicDamage, levels = set.mythicLevels, marks = set.mythicMarks }
+    elseif tier == 2 then
+        return { health = set.hardHealth, damage = set.hardDamage, levels = set.hardLevels, marks = set.hardMarks }
+    end
+
+    return { health = 1, damage = 1, levels = 0, marks = 1 }
+end
+
+local function tierOf(theRun)
+    return theRun.tier or (theRun.isHard and 2 or 1)
+end
+
+-- Heroic opens with a full clear, Mythic with one on Heroic (one on Hard, before 0.18.0, is the same)
+R.isOpen = function(player, tier)
+    return tier <= 1 or R.settings.allTiers == true or player:getCharVar(tier == 2 and VAR.CLEARS or VAR.BEST_HARD) > 0
 end
 
 local JOB_NAMES = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
@@ -711,6 +769,12 @@ local function removeMob(id)
     end
 end
 
+local function removeTwin(fight)
+    if fight and fight.twin and not fight.twin.dead then
+        removeMob(fight.twin.id)
+    end
+end
+
 local function removeHelpers()
     local fight = run() and run().fight
     for _, id in ipairs(fight and fight.helpers or {}) do
@@ -840,7 +904,7 @@ R.takeBlessing = function(player, round, n)
 
     run().asked = nil
     if not n then
-        tellAll('No blessing taken.%s', #run().blessed == 0 and string.format(' A full clear without any pays %d more marks.', pay(R.cleanMarks * (run().isHard and R.settings.hardMarks or 1))) or '')
+        tellAll('No blessing taken.%s', #run().blessed == 0 and string.format(' A full clear without any pays %d more marks.', pay(R.cleanMarks * modeOf(tierOf(run())).marks)) or '')
         return true
     end
 
@@ -853,6 +917,30 @@ R.takeBlessing = function(player, round, n)
     linkshellAll('Blessing picked, %s: %s.', R.blessings[n].name, R.blessings[n].text)
     displayRest(R.blessings[n])
     return true
+end
+
+-- Which blessings help against which trick (names in R.blessings), for a hint before each fight
+R.helps =
+{
+    charge = { 'Keen Eye' }, prayer = { 'Keen Eye' }, flurry = { 'Stone Skin', 'Kind Hands', 'Vigor' }, rage = { 'Stone Skin', 'Vigor' },
+    helpers = { 'Tailwind', 'Fury' }, ward = { 'Battle Tempo' }, shell = { 'Wellspring' }, rise = { 'Fury', 'Battle Tempo' },
+}
+R.goodAgainst = function(boss, offered)
+    local list = {}
+    for _, n in ipairs(offered) do
+        local fits = boss.tier == 'final' and R.blessings[n].again
+        for _, trick in ipairs(boss.tricks) do
+            for _, name in ipairs(R.helps[trick] or {}) do
+                fits = fits or name == R.blessings[n].name
+            end
+        end
+
+        if fits then
+            list[#list + 1] = R.blessings[n].name
+        end
+    end
+
+    return list
 end
 
 R.offerBlessings = function()
@@ -872,16 +960,23 @@ R.offerBlessings = function()
         return
     end
 
-    local round, options = run().index, {}
+    local round, options, offered = run().index, {}, {}
     run().asked = round
     for _ = 1, math.min(R.blessingCount, #left) do
         local n = table.remove(left, math.random(1, #left))
+        offered[#offered + 1] = n
         tellAll('%s: %s.', R.blessings[n].name, R.blessings[n].text)
         options[#options + 1] = { string.format('%s (%s)', R.blessings[n].name, R.blessings[n].short), function(p) R.takeBlessing(p, round, n) end }
     end
 
     options[#options + 1] = { 'None', function(p) R.takeBlessing(p, round, nil) end }
     show(player, { title = 'Pick a blessing', options = options })
+    local boss = run().bosses[round]
+    local good = R.goodAgainst(boss, offered)
+    if #good > 0 then
+        tellAll('Good against %s: %s.', boss.name, table.concat(good, ', '))
+    end
+
     for _, other in ipairs(humansHere()) do
         if other:getID() ~= player:getID() then
             say(other, '%s picks the blessing.', player:getName())
@@ -899,7 +994,7 @@ R.gradeOf = function(theRun)
         par = par + (boss.par or R.par[boss.tier])
     end
 
-    par = par * (theRun.isHard and R.settings.hardHealth or 1) * R.strengths[R.chosen('strength')]
+    par = par * modeOf(tierOf(theRun)).health * R.strengths[R.chosen('strength')]
     for n, grade in ipairs(R.grades) do
         if theRun.falls <= grade.falls and theRun.time <= par * grade.time then
             return n
@@ -922,7 +1017,7 @@ end
 
 -- the run in a few lines, each short enough for the chat
 R.reportLines = function(theRun)
-    local lines = { string.format('Boss Rush %s, %s%s, strength %s, eased %d%%, squad: %s', R.VERSION, theRun.isHard and 'Hard' or 'Normal',
+    local lines = { string.format('Boss Rush %s, %s%s, strength %s, eased %d%%, squad: %s', R.VERSION, R.modes[tierOf(theRun)],
         theRun.practice and ' practice' or '', R.chosen('strength'), theRun.ease * R.settings.easeStep * 100 + 0.5, table.concat(theRun.squad or {}, ' ')) }
     for _, fight in ipairs(theRun.log) do
         lines[#lines + 1] = string.format('%s: %s, %s. Lowest HP: %s%s', fight.name, fight.how, minutesOf(fight.time), table.concat(fight.low, ' '),
@@ -983,6 +1078,10 @@ local function closeRun()
     removeHelpers()
     if run().fight and not run().fight.dead then
         removeMob(run().fight.id)
+    end
+
+    if run().fight and run().fight.twin and not run().fight.twin.dead then
+        removeMob(run().fight.twin.id)
     end
 
     hideDisplay()
@@ -1231,23 +1330,58 @@ R.drawBosses = function()
     return picked
 end
 
--- A boss as it is in Hard mode. The one in the pool stays as it is.
-R.harden = function(boss)
-    local set  = R.settings
+-- A boss as it is on Heroic (2, or left out) or Mythic (3). The one in the pool stays as it is.
+R.harden = function(boss, tier)
+    local mode = modeOf(tier or 2)
     local copy = {}
     for key, value in pairs(boss) do
         copy[key] = value
     end
 
-    local own = boss.inHard or {} -- (a boss may have its own)
-    copy.hp     = boss.hp * (own.health or set.hardHealth)
-    copy.damage = boss.damage * (own.damage or set.hardDamage)
+    local own = (tier == 3 and boss.inMythic or boss.inHard) or {} -- (a boss may have its own)
+    copy.hp     = boss.hp * (own.health or mode.health)
+    copy.damage = boss.damage * (own.damage or mode.damage)
     copy.helperHit = own.helperHit
-    copy.levels = boss.levels + set.hardLevels
-    copy.marks  = boss.marks * set.hardMarks
+    copy.levels = boss.levels + mode.levels
+    copy.marks  = boss.marks * mode.marks
     copy.tricks = { unpack(boss.tricks) }
     copy.tricks[#copy.tricks + 1] = boss.hard
+    copy.lively = tier == 3 and 2 or 1 -- (phase, call and last stand: R.planFor)
+    if tier == 3 and not boss.squad then
+        local knows = {}
+        for _, name in ipairs(copy.tricks) do
+            knows[name] = true
+        end
+
+        for _, name in ipairs(R.extraTricks) do
+            if not knows[name] and name ~= (boss.phase and boss.phase.drop) then
+                copy.tricks[#copy.tricks + 1] = name
+                break
+            end
+        end
+    end
+
     return copy
+end
+
+-- The two openers of a Mythic run as one fight. The first one leads it; whoever is left takes over (nextOfPair).
+R.pairUp = function(one, two)
+    local function part(boss)
+        local copy = {}
+        for key, value in pairs(boss) do
+            copy[key] = value
+        end
+
+        copy.hp, copy.damage, copy.lively = boss.hp * R.pair.health, boss.damage * R.pair.damage, nil
+        return copy
+    end
+
+    local lead = part(one)
+    lead.twin  = part(two)
+    lead.marks = one.marks + two.marks
+    lead.par   = R.pair.par
+    lead.both  = one.name .. ' and ' .. two.name
+    return lead
 end
 
 -- The list of tricks of a boss, highest HP percent first.
@@ -1260,6 +1394,19 @@ R.planFor = function(boss)
         end
     end
 
+    if boss.lively then
+        if boss.phase then
+            plan[#plan + 1] = { name = 'phase', at = 50 }
+        end
+
+        plan[#plan + 1] = { name = 'call', at = R.call.at }
+        if boss.lively > 1 then
+            plan[#plan + 1] = { name = 'call', at = R.call.more }
+        end
+
+        plan[#plan + 1] = { name = 'stand', at = R.stand.at }
+    end
+
     table.sort(plan, function(a, b)
         return a.at > b.at
     end)
@@ -1269,23 +1416,8 @@ end
 
 local spawnRivals -- (below, with the rest of the rival squads)
 
-local function spawnBoss()
-    local boss = run().bosses[run().index]
-    if boss.squad then
-        spawnRivals(boss)
-        return
-    end
-
-    local count, level, hasHealer = measure()
-    local mobLevel, health, damage = R.strength(boss, count, level, hasHealer, run().ease)
-
-    local mob = makeMob(boss, run().spot, mobLevel, health, damage)
-    if not mob then
-        tellAll('The boss could not appear (see the server log). The run is over; your marks are safe.')
-        closeRun()
-        return
-    end
-
+-- What goes on in the fight with one boss: its plan, and what is written down for the report.
+local function readyFight(mob, boss, mobLevel, damage, count)
     -- It waits until you attack, so take the time you need.
     mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
 
@@ -1310,8 +1442,10 @@ local function spawnBoss()
 
     -- Special moves go without the extra weapon damage: it comes off as one starts and back on as it ends.
     fight.arm = function()
+        local percent = math.floor(damage * (fight.soft or 1)) -- (softer while it is after somebody who is not the tank)
         fight.bareTill = nil
-        fight.weapon = setWeapon(mob, boss, mobLevel, damage)
+        mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, percent)
+        fight.weapon = setWeapon(mob, boss, mobLevel, percent)
     end
 
     fight.setDamage = function(percent)
@@ -1345,7 +1479,46 @@ local function spawnBoss()
         if fight.charge and kind == xi.effect.STUN then
             fight.charge.stopped = true
         end
+
+        if fight.call and kind == xi.effect.STUN then
+            fight.call.stopped = true
+        end
     end)
+
+    return fight
+end
+
+local function spawnBoss()
+    local boss = run().bosses[run().index]
+    if boss.squad then
+        spawnRivals(boss)
+        return
+    end
+
+    local count, level, hasHealer = measure()
+    local mobLevel, health, damage = R.strength(boss, count, level, hasHealer, run().ease)
+
+    local mob = makeMob(boss, run().spot, mobLevel, health, damage)
+    if not mob then
+        tellAll('The boss could not appear (see the server log). The run is over; your marks are safe.')
+        closeRun()
+        return
+    end
+
+    local fight = readyFight(mob, boss, mobLevel, damage, count)
+    if boss.twin then
+        local two = boss.twin
+        local level2, health2, damage2 = R.strength(two, count, level, hasHealer, run().ease)
+        local at    = { x = run().spot.x, y = run().spot.y, z = run().spot.z + 6 }
+        local other = makeMob(two, arenaZone():findClosestNavPoint(at) or run().spot, level2, health2, damage2)
+        if other then
+            fight.twin = readyFight(other, two, level2, damage2, count)
+            fight.paired, fight.twin.paired = true, true
+            for _, what in ipairs({ 'low', 'drop', 'why', 'on', 'silent', 'lying', 'jobs', 'last' }) do
+                fight.twin[what] = fight[what] -- (one squad, one report)
+            end
+        end
+    end
 
     hideDisplay()
     R.chose = 0
@@ -1353,6 +1526,10 @@ local function spawnBoss()
     run().phase = 'fight'
     tellAll('Boss %d of %d: %s! It waits for your first hit.', run().index, #run().bosses, boss.name)
     tellAll('%s', boss.intro)
+    if fight.twin then
+        tellAll('%s fights at its side! %s', boss.twin.name, boss.twin.intro)
+        alert('Two at once!', 6)
+    end
 end
 
 -----------------------------------
@@ -1382,8 +1559,93 @@ local function hideSign(mob, trick)
     mob:delStatusEffectSilent(R.signs[trick])
 end
 
+-- Faster (hundredths of a percent) and stronger, on top of what it has. A flurry sets its own pace: it counts after that.
+local function faster(mob, fight, haste)
+    fight.haste = clamp((fight.haste or 0) + haste, 0, 4000)
+    if not fight.flurry then
+        mob:setMod(xi.mod.HASTE_ABILITY, fight.haste)
+    end
+end
+
+local function stronger(mob, fight, percent)
+    fight.attack = math.min(50, (fight.attack or 0) + percent)
+    mob:setMod(xi.mod.ATTP, fight.attack)
+end
+
+-- One part of a boss's phase: what it changes from now on
+local function change(mob, fight, boss, part)
+    if part.haste then
+        faster(mob, fight, part.haste)
+    end
+
+    if part.attack then
+        stronger(mob, fight, part.attack)
+    end
+
+    if part.regain then
+        fight.regain = (fight.regain or R.might[boss.tier].regain) + part.regain
+        mob:setMod(xi.mod.REGAIN, fight.regain)
+    end
+
+    fight.phys, fight.magic = part.phys or 0, part.magic or 0
+    setGuard(mob, fight.phys)
+    mob:setMod(xi.mod.UDMGMAGIC, fight.magic)
+    for n = #fight.plan, 1, -1 do
+        if fight.plan[n].name == part.drop then
+            table.remove(fight.plan, n)
+        end
+    end
+
+    tellAll('%s %s', boss.name, part.say)
+    alert(part.title, part.last or 6, boss.name)
+    if part.trick then
+        R.start[part.trick](mob, fight, boss)
+    end
+end
+
 R.start =
 {
+    phase = function(mob, fight, boss)
+        local part = boss.phase
+        fight.shell, fight.wardTill = nil, nil -- (a guard that is up ends here)
+        fight.air = part.last and { till = now() + part.last, later = part.later } or nil
+        change(mob, fight, boss, part)
+    end,
+
+    -- It leaves the tank and goes for somebody else for a few seconds, hitting softer
+    call = function(mob, fight, boss)
+        local members = present()
+        local tank    = R.tankOf(members)
+        local others, most, alive = {}, 0, 0
+        for _, member in ipairs(members) do
+            most  = math.max(most, mob:getCE(member) + mob:getVE(member))
+            alive = alive + (member:isAlive() and 1 or 0)
+            if member:isAlive() and not (tank and member:getID() == tank:getID()) and mob:checkDistance(member) <= 25 then
+                others[#others + 1] = member
+            end
+        end
+
+        if not tank or alive < R.call.squad or #others == 0 then
+            return -- (too few of you for it to be fair)
+        end
+
+        local prey = others[math.random(1, #others)]
+        fight.call = { prey = prey, till = now() + R.call.last, hp = mob:getHP() }
+        fight.soft = R.call.soft
+        fight.arm()
+        mob:setTP(0)
+        mob:updateEnmity(prey)
+        mob:setCE(prey, math.min(30000, math.floor(most * 1.3) + 1000))
+        tellAll('%s turns on %s for %d seconds! Heal them, or break it off with a stun or a hard hit.', boss.name, prey:getName(), R.call.last)
+        alert('Protect them!', R.call.last, prey:getName())
+    end,
+
+    stand = function(mob, fight, boss)
+        fight.stand = { at = now() + R.stand.every, times = 0 }
+        tellAll('%s makes a last stand! It gets stronger every %d seconds. Finish it!', boss.name, R.stand.every)
+        alert('Finish it!', 6, boss.name)
+    end,
+
     shell = function(mob, fight, boss)
         fight.shell = { step = 'shut', till = now() + R.tricks.shell.last }
         setGuard(mob, -5000)
@@ -1447,9 +1709,8 @@ R.start =
     end,
 
     rage = function(mob, fight, boss)
-        fight.haste = 1500
-        mob:setMod(xi.mod.ATTP, 20)
-        mob:setMod(xi.mod.HASTE_ABILITY, 1500)
+        faster(mob, fight, 1500)
+        stronger(mob, fight, 20)
         tellAll('%s goes berserk! It hits harder and faster until it falls.', boss.name)
         alert('Berserk!', 6, boss.name)
     end,
@@ -1485,7 +1746,7 @@ local function watchTricks(mob, fight, boss)
             alert('Weapons now!', R.tricks.shell.crack)
         else
             fight.shell = nil
-            setGuard(mob, 0)
+            setGuard(mob, fight.phys or 0)
         end
     end
 
@@ -1512,7 +1773,7 @@ local function watchTricks(mob, fight, boss)
 
     if fight.wardTill and t >= fight.wardTill then
         fight.wardTill = nil
-        mob:setMod(xi.mod.UDMGMAGIC, 0)
+        mob:setMod(xi.mod.UDMGMAGIC, fight.magic or 0)
         tellAll('The ward fades.')
     end
 
@@ -1549,24 +1810,62 @@ local function watchTricks(mob, fight, boss)
         end
     end
 
+    if fight.air and t >= fight.air.till then
+        local later = fight.air.later
+        fight.air = nil
+        change(mob, fight, boss, later)
+    end
+
+    if fight.call then
+        local call   = fight.call
+        local broken = call.stopped or (call.hp - mob:getHP()) / mob:getMaxHP() >= R.call.breakAt
+        if broken or t >= call.till or not call.prey:isAlive() then
+            fight.call, fight.soft = nil, nil
+            fight.arm()
+            mob:lowerEnmity(call.prey, 75)
+            note(fight, 'call %s', broken and 'broken off' or call.prey:isAlive() and 'outlasted' or 'ended in a fall')
+            tellAll(broken and 'You broke it off! %s turns back to your tank.' or '%s turns back to your tank.', boss.name)
+        end
+    end
+
+    if fight.stand and t >= fight.stand.at and fight.stand.times < R.stand.times then
+        fight.stand.at, fight.stand.times = t + R.stand.every, fight.stand.times + 1
+        faster(mob, fight, R.stand.haste)
+        stronger(mob, fight, R.stand.attack)
+    end
+
     if fight.helpersTill and t >= fight.helpersTill then
         fight.helpersTill = nil
         removeHelpers()
     end
 
     -- One new trick at a time: a big hit that skips past two of them doesn't set off both at once.
-    local coming = fight.plan[1]
+    -- (On Mythic, one that needs no stun may come on top of one that does.)
+    -- (The change at half health and the last stand don't queue up behind the tricks: they come when it's time.)
+    local place = 1
+    for n, one in ipairs(fight.plan) do
+        if mob:getHPP() <= one.at and (one.name == 'stand' or (one.name == 'phase' and not (fight.charge or fight.prayer or fight.call or (boss.phase.trick == 'flurry' and fight.flurry)))) then
+            place = n
+            if one.name == 'stand' then
+                break
+            end
+        end
+    end
+
+    local coming = fight.plan[place]
+    local hands  = coming and (coming.name == 'prayer' or coming.name == 'charge' or coming.name == 'call' or coming.name == 'phase')
     if
         coming and
         mob:getHPP() <= coming.at and
-        not fight.prayer and
-        not fight.charge and
+        (coming.name == 'stand' or not ((fight.prayer or fight.charge) and (hands or boss.lively ~= 2))) and
+        not (fight.call and hands) and
         -- (never guarded against weapons and magic at once)
-        not ((coming.name == 'shell' or coming.name == 'ward') and (fight.shell or fight.wardTill)) and
+        not ((coming.name == 'shell' or coming.name == 'ward') and (fight.shell or fight.wardTill or fight.air)) and
+        not (coming.name == 'phase' and boss.phase.trick == 'flurry' and fight.flurry) and
         not (coming.name == 'flurry' and fight.flurry) and
         not (coming.name == 'rage' and fight.flurry)
     then
-        table.remove(fight.plan, 1)
+        table.remove(fight.plan, place)
         note(fight, coming.name)
         R.start[coming.name](mob, fight, boss)
     end
@@ -1591,6 +1890,10 @@ local function growWithSquad(mob, fight, boss)
 
     if fight.charge then
         fight.charge.hp = mob:getHP()
+    end
+
+    if fight.call then
+        fight.call.hp = mob:getHP()
     end
 end
 
@@ -1674,7 +1977,11 @@ R.tankOf = function(members)
     end
 end
 
-local function holdTank(mob)
+local function holdTank(mob, fight)
+    if fight and fight.call then
+        return -- (it is after somebody else for a moment)
+    end
+
     local members = present()
     local tank    = R.grip > 0 and R.tankOf(members)
     if not tank or tank:checkDistance(mob) > 20 then
@@ -1682,8 +1989,8 @@ local function holdTank(mob)
     end
 
     local ce, ve = mob:getCE(tank), mob:getVE(tank)
-    if ce + ve <= 0 then
-        return -- it has to earn the first of it
+    if ce + ve <= 0 and not (fight and fight.paired) then
+        return -- it has to earn the first of it (not from both of two)
     end
 
     local most = 0
@@ -1694,6 +2001,16 @@ local function holdTank(mob)
     end
 
     local want = math.floor(most * R.grip)
+    if ce + ve <= 0 then -- (one of two that never noticed the tank: enmity only counts for somebody it knows)
+        if not tank:isEngaged() or not fight.since then
+            return
+        end
+
+        mob:updateEnmity(tank)
+        ve   = mob:getVE(tank)
+        want = math.max(want, most + 300)
+    end
+
     if ce + ve < want then
         mob:setCE(tank, math.min(30000, want - ve)) -- 30000 is the most there is
         if want - ve > 30000 then
@@ -1763,7 +2080,7 @@ local function report(fight, boss, how)
     local time = now() - (fight.since or now())
     run().time  = run().time + time
     run().falls = run().falls + fight.falls
-    run().log[#run().log + 1] = { name = boss.name, time = time, falls = fight.falls, low = lowest,
+    run().log[#run().log + 1] = { name = boss.both or boss.name, time = time, falls = fight.falls, low = lowest,
         how = how == 'beaten' and how or string.format('lost with %d%% left', fight.left or 100) }
     if not run().squad then
         run().squad = {}
@@ -1797,7 +2114,7 @@ local function report(fight, boss, how)
 
     print(string.format('[boss_rush] fight: %s %s after %d s, %d in the squad, weapon damage %d, moves picked %d. On: %s. Boss at %d%%. Lowest HP (biggest loss at once): %s. Blessings: %s. %s. Events: %s', boss.name, how,
         now() - (fight.since or now()), fight.count, fight.hits or 0, R.chose or 0, table.concat(on, ', '), fight.left or 100, table.concat(lows, ', '), #blessed > 0 and table.concat(blessed, ', ') or 'none',
-        run().isHard and 'Hard' or 'Normal', fight.events and table.concat(fight.events, ', ') or 'none'))
+        R.modes[tierOf(run())], fight.events and table.concat(fight.events, ', ') or 'none'))
 end
 
 local function addMarks(player, amount)
@@ -2117,7 +2434,7 @@ local function dive(fight, t, tank)
     alert('Stun the thief!', R.rivalRules.dive.last, foe.kind.name)
 end
 
--- Hard mode: the healer brings one of the fallen back, once.
+-- Heroic and Mythic: the healer brings one of the fallen back, once.
 local function raiseFallen(fight, t)
     local foe, mob = foeOf(fight, 'WHM')
     local rule = R.rivalRules.raise
@@ -2318,19 +2635,19 @@ local function onBossDown()
 
     for _, player in ipairs(humansHere()) do
         local marks = pay(boss.marks)
-        say(player, '%s falls! +%d Relic Mark%s (you have %d).', boss.name, marks, marks == 1 and '' or 's', addMarks(player, marks))
+        say(player, '%s falls! +%d Relic Mark%s (you have %d).', boss.both or boss.name, marks, marks == 1 and '' or 's', addMarks(player, marks))
         count(player, 'down', boss.name)
     end
 
     restore()
     if run().index >= #run().bosses then
         local grade = R.gradeOf(run())
-        local times = run().isHard and R.settings.hardMarks or 1
+        local times = modeOf(tierOf(run())).marks
         local extra = pay(R.grades[grade].marks * times)
         local clean = #run().blessed == 0 and pay(R.cleanMarks * times) or 0
         run().grade = grade
         for _, player in ipairs(humansHere()) do
-            say(player, 'Grade %s! Five fights in %s, %s.', R.grades[grade].name, minutesOf(run().time),
+            say(player, 'Grade %s! All fights in %s, %s.', R.grades[grade].name, minutesOf(run().time),
                 run().falls == 0 and 'nobody fell' or string.format('%d fall%s', run().falls, run().falls == 1 and '' or 's'))
             if extra > 0 then
                 say(player, 'Grade %s pays %d more: you have %d.', R.grades[grade].name, extra, addMarks(player, extra))
@@ -2346,12 +2663,18 @@ local function onBossDown()
                 say(player, 'Your first full clear as %s: %d more marks, you have %d.', JOB_NAMES[job], R.settings.firstJob, addMarks(player, R.settings.firstJob))
             end
 
-            local best = run().isHard and VAR.BEST_HARD or VAR.BEST -- (4 = S, 0 = none yet)
+            local best = ({ VAR.BEST, VAR.BEST_HARD, VAR.BEST_MYTHIC })[tierOf(run())] -- (4 = S, 0 = none yet)
+            local opens = tierOf(run()) + 1
+            local shut  = R.modes[opens] and not R.isOpen(player, opens)
+            player:setCharVar(VAR.CLEARS, player:getCharVar(VAR.CLEARS) + 1)
             if #R.grades + 1 - grade > player:getCharVar(best) then
                 player:setCharVar(best, #R.grades + 1 - grade)
             end
 
-            player:setCharVar(VAR.CLEARS, player:getCharVar(VAR.CLEARS) + 1)
+            if shut and R.isOpen(player, opens) then
+                say(player, '%s is open for you now!', R.modes[opens])
+            end
+
             player:setCharVar(VAR.EASE, 0)
             count(player, 'clear', now() - run().openedAt)
             say(player, 'All five are down! That is clear number %d. You go back in 20 seconds.', player:getCharVar(VAR.CLEARS))
@@ -2368,6 +2691,8 @@ local function onBossDown()
     tellAll('Rest: everyone is healed. %s comes in %d seconds.', run().bosses[run().index].name, R.settings.restSeconds)
     linkshellAll('Next: %s, in %d seconds.', run().bosses[run().index].name, R.settings.restSeconds)
     displayRest()
+    local coming = run().bosses[run().index]
+    tellAll('Coming up: %s', coming.intro)
     R.offerBlessings()
 end
 
@@ -2376,6 +2701,7 @@ local function onWipe()
     hideDisplay()
     removeHelpers()
     removeMob(run().fight.id)
+    removeTwin(run().fight)
     run().fight = nil
     run().phase = 'lost'
     run().till  = now() + 60
@@ -2392,6 +2718,71 @@ local function onWipe()
     end
 
     restore()
+end
+
+-----------------------------------
+-- Two openers at once (Mythic)
+-----------------------------------
+-- The other one: it joins with your first hit on either, and has its own tricks.
+local function watchTwin(mob, fight, boss)
+    local twin = fight.twin
+    if not twin then
+        return
+    end
+
+    local other = GetMobByID(twin.id)
+    if twin.dead or not other or not other:isSpawned() then
+        fight.twin = nil
+        tellAll('%s falls! %s fights on alone, and faster.', boss.twin.name, boss.name)
+        alert('One left!', 4, boss.name)
+        faster(mob, fight, R.pair.alone)
+        return
+    end
+
+    if not twin.since and (fight.since or other:getHP() < other:getMaxHP()) then
+        twin.since, fight.since = now(), fight.since or now()
+        local target = mob:getTarget() or other:getTarget() or humansHere()[1]
+        for _, one in ipairs({ mob, other }) do
+            if target and not one:getTarget() then
+                one:updateEnmity(target)
+            end
+        end
+    end
+
+    if other:isAlive() then
+        growWithSquad(other, twin, boss.twin)
+        holdTank(other, twin)
+        watchTricks(other, twin, boss.twin)
+    end
+end
+
+-- The one who led the fight is down and the other still stands: it takes over the fight, the marks and the report.
+local function nextOfPair(fight)
+    local twin, boss = fight.twin, run().bosses[run().index]
+    local other = twin and GetMobByID(twin.id)
+    fight.twin  = nil
+    if not twin or twin.dead or not other or not other:isSpawned() then
+        return false
+    end
+
+    local rest = {}
+    for key, value in pairs(boss.twin) do
+        rest[key] = value
+    end
+
+    rest.marks, rest.par, rest.both = boss.marks, boss.par, boss.both
+    twin.since, twin.looks, twin.falls = fight.since, fight.looks, fight.falls
+    twin.events = fight.events or twin.events
+    for _, id in ipairs(fight.helpers) do
+        twin.helpers[#twin.helpers + 1] = id
+    end
+
+    run().bosses[run().index] = rest
+    run().fight = twin
+    tellAll('%s falls! %s fights on alone, and faster.', boss.name, rest.name)
+    alert('One left!', 4, rest.name)
+    faster(other, twin, R.pair.alone)
+    return true
 end
 
 -----------------------------------
@@ -2420,7 +2811,10 @@ local phases =
     fight = function(t)
         local fight = run().fight
         if fight.dead then
-            onBossDown()
+            if not nextOfPair(fight) then
+                onBossDown()
+            end
+
             return
         end
 
@@ -2459,6 +2853,7 @@ local phases =
         if not mob or not mob:isSpawned() then
             -- It vanished without dying: bring it back rather than paying for nothing.
             removeHelpers()
+            removeTwin(fight)
             spawnBoss()
             return
         end
@@ -2466,8 +2861,9 @@ local phases =
         if mob:isAlive() then
             local boss = run().bosses[run().index]
             growWithSquad(mob, fight, boss)
-            holdTank(mob)
+            holdTank(mob, fight)
             watchTricks(mob, fight, boss)
+            watchTwin(mob, fight, boss)
             displayFight()
         end
     end,
@@ -2613,8 +3009,9 @@ R.whyNot = function(player)
 end
 
 -- only: one boss of the pool, for practice. No marks, and it counts neither as a clear nor as a lost run.
-R.begin = function(player, isHard, only)
-    isHard = isHard == true
+R.begin = function(player, tier, only) -- (tier: 1 to 3; true is Heroic, as it was called with before 0.18.0)
+    tier = tier == true and 2 or R.modes[tier] and tier or 1
+    local isHard = tier > 1
     only   = type(only) == 'table' and only.tier and only or nil
     local why = R.whyNot(player)
     if why then
@@ -2625,7 +3022,11 @@ R.begin = function(player, isHard, only)
     local bosses = only and { only } or R.drawBosses()
     if isHard then
         for n, boss in ipairs(bosses) do
-            bosses[n] = R.harden(boss)
+            bosses[n] = R.harden(boss, tier)
+        end
+
+        if tier == 3 and not only and bosses[1].tier == 'opener' and bosses[2] and bosses[2].tier == 'opener' then
+            bosses[1] = R.pairUp(bosses[1], table.remove(bosses, 2))
         end
     end
 
@@ -2635,7 +3036,8 @@ R.begin = function(player, isHard, only)
         phase    = 'arrive',
         index    = 1,
         bosses   = bosses,
-        isHard   = isHard,
+        isHard   = isHard, -- (Heroic or Mythic)
+        tier     = tier,
         practice = only ~= nil,
         humans   = {},
         chances  = {}, -- by id: the second chance (secondChance)
@@ -2667,7 +3069,7 @@ R.begin = function(player, isHard, only)
             R.run.everyone[member:getID()] = true
             count(member, 'run')
             keepBack(member)
-            say(member, 'Off to the island%s. The first boss waits for your squad.', only and string.format(' to practice against %s%s, for no marks', only.name, isHard and ' in HARD MODE' or '') or isHard and ' in HARD MODE, for double marks' or '')
+            say(member, 'Off to the island%s. The first boss waits for your squad.', only and string.format(' to practice against %s%s, for no marks', only.name, isHard and ' on ' .. R.modes[tier] or '') or isHard and ' on ' .. R.modes[tier] or '')
             local shift = place
             member:timer(500, function(p)
                 p:setPos(R.arena.x - shift, R.arena.y, R.arena.z, 0, R.arena.zone)
@@ -2893,7 +3295,7 @@ R.tellMarks = function(player)
         return kept > 0 and R.grades[#R.grades + 1 - kept].name or 'none yet'
     end
 
-    say(player, 'Best grade: Normal %s, Hard %s.', gradeWord(player:getCharVar(VAR.BEST)), gradeWord(player:getCharVar(VAR.BEST_HARD)))
+    say(player, 'Best grade: Normal %s, Heroic %s, Mythic %s.', gradeWord(player:getCharVar(VAR.BEST)), gradeWord(player:getCharVar(VAR.BEST_HARD)), gradeWord(player:getCharVar(VAR.BEST_MYTHIC)))
     if R.settings.firstJob > 0 then
         local left = {}
         for job, name in ipairs(JOB_NAMES) do
@@ -2972,20 +3374,36 @@ R.settingsMenu = function(player)
     })
 end
 
-local function beginHard(player)
-    return R.begin(player, true)
+local function beginOn(tier)
+    return function(player)
+        if not R.isOpen(player, tier) then
+            say(player, '%s opens after a full clear on %s.', R.modes[tier], R.modes[tier - 1])
+            return false
+        end
+
+        return R.begin(player, tier)
+    end
 end
 
 R.startMenu = function(player)
-    show(player, {
-        title   = 'Which run?',
-        options =
-        {
-            { string.format('Normal (%d marks)', pay(10)), R.begin },
-            { string.format('Hard (%d marks)', pay(10 * R.settings.hardMarks)), beginHard },
-            { 'Not now', nothing },
-        },
-    })
+    local options, full = {}, { 10, 10 * R.settings.hardMarks, 10 * R.settings.mythicMarks }
+    for tier, name in ipairs(R.modes) do
+        options[tier] = { R.isOpen(player, tier) and string.format('%s (%d marks)', name, pay(full[tier])) or string.format('%s (clear %s first)', name, R.modes[tier - 1]), beginOn(tier) }
+    end
+
+    options[#options + 1] = { 'Not now', nothing }
+    show(player, { title = 'Which run?', options = options })
+end
+
+-- practice is open on every difficulty
+local function practiceOn(player, boss)
+    local options = {}
+    for tier, name in ipairs(R.modes) do
+        options[tier] = { name, function(p) R.begin(p, tier, boss) end }
+    end
+
+    options[#options + 1] = { 'Not now', nothing }
+    show(player, { title = boss.name, options = options })
 end
 
 R.practiceMenu = function(player)
@@ -2997,17 +3415,7 @@ R.practiceMenu = function(player)
                     options[#options + 1] =
                     {
                         boss.name,
-                        function(q)
-                            show(q, {
-                                title   = boss.name,
-                                options =
-                                {
-                                    { 'Normal', function(r) R.begin(r, false, boss) end },
-                                    { 'Hard', function(r) R.begin(r, true, boss) end },
-                                    { 'Not now', nothing },
-                                },
-                            })
-                        end,
+                        function(q) practiceOn(q, boss) end,
                     }
                 end
             end
@@ -3025,16 +3433,7 @@ R.practiceMenu = function(player)
             { 'Champions', bosses('champion') },
             { 'The last boss', bosses('final') },
             { 'A rival squad', function(p)
-                local boss = R.rivals[math.random(1, #R.rivals)]
-                show(p, {
-                    title   = boss.name,
-                    options =
-                    {
-                        { 'Normal', function(q) R.begin(q, false, boss) end },
-                        { 'Hard', function(q) R.begin(q, true, boss) end },
-                        { 'Not now', nothing },
-                    },
-                })
+                practiceOn(p, R.rivals[math.random(1, #R.rivals)])
             end },
             { 'Not now', nothing },
         },
@@ -3111,7 +3510,7 @@ local function squadMenu(player)
     end
 end
 
-local words = { squad = squadMenu, start = R.begin, hard = beginHard, settings = R.settingsMenu, shop = R.shop, armor = R.armorShop, marks = R.tellMarks, leave = R.leave, look = R.look, report = R.showReport, practice = R.practiceMenu }
+local words = { squad = squadMenu, start = beginOn(1), hard = beginOn(2), heroic = beginOn(2), mythic = beginOn(3), settings = R.settingsMenu, shop = R.shop, armor = R.armorShop, marks = R.tellMarks, leave = R.leave, look = R.look, report = R.showReport, practice = R.practiceMenu }
 
 local command = { cmdprops = { permission = 0, parameters = 's' } }
 command.onTrigger = function(player, word)

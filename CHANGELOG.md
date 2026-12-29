@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0 (29 December 2026)
+
+- **Three difficulties: Normal, Heroic and Mythic.** Heroic is the old Hard mode with more to it, and Mythic is new. A clear on one opens the next, and your old clears count. A full clear pays 10, 20 or 35 marks. Practice is open on all three.
+- **Heroic and Mythic:** every boss changes at half health in its own way, turns on somebody who isn't your tank for a few seconds, and makes a last stand at 10% health.
+- **Mythic:** two more tricks for each boss, some at the same time, and the two openers fight side by side.
+- **Every difficulty:** before you pick a blessing you're told which boss is next, what it does, and which of the blessings on offer help.
+- The bosses on Normal are unchanged.
+- Only for Forever v0.5.10. Older versions stay on 0.17.0.
+
 ## 0.17.0 (28 December 2026)
 
 - **Geomancer and Rune Fencer** (the optional jobs of Forever v0.5.10): their relic armor is in the armor shop, five pieces each, and they get the first full clear bonus if your server uses it.
