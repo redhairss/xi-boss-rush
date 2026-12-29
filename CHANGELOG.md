@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1 (29 December 2026)
+
+- **Works on Forever v0.5.9 again**, next to v0.5.10. Nothing else changed.
+- On v0.5.9 it was tested with bots: a squad cleared Mythic, with Mourning Ossric as the double opener.
+
 ## 0.18.0 (29 December 2026)
 
 - **Three difficulties: Normal, Heroic and Mythic.** Heroic is the old Hard mode with more to it, and Mythic is new. A clear on one opens the next, and your old clears count. A full clear pays 10, 20 or 35 marks. Practice is open on all three.
