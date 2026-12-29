@@ -388,11 +388,11 @@ for _, r in ipairs(R.relics) do for st = 1, 4 do
 end end
 local sets = 0
 for job, set in pairs(R.armor) do
-    sets = sets + 1; k.job, k.items, k.vars['[BossRush]Marks'] = job, {}, 95; local o = R.armorFor(k); check(#o == 6, 'six pieces for job ' .. job)
-    for _, x in ipairs(o) do check(eq[x.item] and eq[x.item].jobs == 2 ^ (job - 1), x.name .. ' is for job ' .. job); check(R.buyArmor(k, x), 'buys ' .. x.name) end
-    check(k.vars['[BossRush]Marks'] == 0 and #R.armorFor(k) == 0, 'a set costs 95, and bought pieces are hidden')
+    sets = sets + 1; k.job, k.items, k.vars['[BossRush]Marks'] = job, {}, 95; local o, n = R.armorFor(k), set.ids and 5 or 6; check(#o == n, n .. ' pieces for job ' .. job)
+    for _, x in ipairs(o) do check(set.ids or eq[x.item] and eq[x.item].jobs == 2 ^ (job - 1), x.name .. ' is for job ' .. job); check(R.buyArmor(k, x), 'buys ' .. x.name) end
+    check((set.ids or k.vars['[BossRush]Marks'] == 0) and k.vars['[BossRush]Marks'] >= 0 and #R.armorFor(k) == 0, 'a set costs 95, and bought pieces are hidden')
 end
-check(sets == 20, 'twenty jobs')
+check(sets == 22, 'all jobs')
 -- failed purchases lose nothing
 local r = R.relics[8]; local function try(what, f)
     k.items, k.worn, k.free, k.noAdd, k.noDel, k.vars = { [r[2]] = 1 }, {}, 5, nil, nil, { ['[BossRush]Marks'] = 100 }

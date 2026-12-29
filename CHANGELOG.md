@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 (28 December 2026)
+
+- **Geomancer and Rune Fencer** (the optional jobs of Forever v0.5.10): their relic armor is in the armor shop, five pieces each, and they get the first full clear bonus if your server uses it.
+- `!bossrush marks` no longer lists jobs your server has switched off.
+
 ## 0.16.2 (28 December 2026)
 
 - Supports Forever v0.5.10. Nothing else changed.

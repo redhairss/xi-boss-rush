@@ -30,7 +30,7 @@ local m = Module:new('boss_rush')
 xi = xi or {}
 xi.bossRush = xi.bossRush or {}
 local R = xi.bossRush
-R.VERSION = '0.16.2'
+R.VERSION = '0.17.0'
 
 -----------------------------------
 -- SETTINGS: everything you may want to change
@@ -375,6 +375,9 @@ R.armor =
     [J.PUP] = { 'Pantin', 'Taj', 'Tobe', 'Dastanas', 'Churidars', 'Babouches', 'Cape' },
     [J.DNC] = { 'Etoile', 'Tiara', 'Casaque', 'Bangles', 'Tights', 'Toe Shoes', 'Cape' },
     [J.SCH] = { 'Argute', 'Mortarboard', 'Gown', 'Bracers', 'Pants', 'Loafers', 'Belt' },
+    -- (Forever v0.5.10) five pieces each, by number: they have no names in the server's item list
+    [J.GEO] = { 'Lodestone', 'Galero', 'Tunic', 'Mitaines', 'Pants', 'Sandals', ids = { 24357, 24356, 24353, 24355, 24354 } },
+    [J.RUN] = { 'Sigil', 'Bandeau', 'Coat', 'Mitons', 'Trousers', 'Bottes', ids = { 24369, 24372, 24368, 24371, 24370 } },
 }
 
 -- 'Warrior\'s Lorica' -> 'WARRIORS_LORICA', its name in scripts/enum/item.lua
@@ -406,7 +409,13 @@ local function pay(marks)
 end
 
 local JOB_NAMES = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
-    'BLU', 'COR', 'PUP', 'DNC', 'SCH' }
+    'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
+-- the optional jobs: each pair is a switch in the launcher; off, or on an older server, they don't exist
+local SWITCH = { [19] = 'ENABLE_SCH_DNC', [20] = 'ENABLE_SCH_DNC', [21] = 'ENABLE_GEO_RUN', [22] = 'ENABLE_GEO_RUN' }
+local function jobOpen(job)
+    local v = not SWITCH[job] or (xi.settings and xi.settings.main and xi.settings.main[SWITCH[job]])
+    return v == true or (type(v) == 'number' and v ~= 0)
+end
 
 -- Has this job had its first full clear? VAR.JOBS: one bit a job.
 R.jobDone = function(player, job)
@@ -2819,8 +2828,8 @@ R.armorFor = function(player)
     local set    = R.armor[player:getMainJob()]
     local prices = R.armorPrices[R.chosen('grind')]
     for slot = 1, 6 do
-        local name = set and string.format('%s %s', set[1], set[slot + 1])
-        local item = name and xi.item[keyOf(name)]
+        local name = set and set[slot + 1] and string.format('%s %s', set[1], set[slot + 1])
+        local item = name and (set.ids and set.ids[slot] or xi.item[keyOf(name)])
         if item and not player:hasItem(item) then
             list[#list + 1] = { name = name, item = item, cost = prices[slot] }
         end
@@ -2888,7 +2897,7 @@ R.tellMarks = function(player)
     if R.settings.firstJob > 0 then
         local left = {}
         for job, name in ipairs(JOB_NAMES) do
-            if not R.jobDone(player, job) then
+            if jobOpen(job) and not R.jobDone(player, job) then
                 left[#left + 1] = name
             end
         end
