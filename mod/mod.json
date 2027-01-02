@@ -1,12 +1,13 @@
 {
   "id": "boss_rush",
   "name": "Boss Rush (In testing)",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "author": "redhairss",
   "description": "In testing: five named bosses back to back with your squad, each with tricks to stun, silence or outlast. Blessings between fights, three difficulties, rival squads, and Relic Marks that pay for relic weapons and armor.",
   "supports": [
     "v0.5.9",
-    "v0.5.10"
+    "v0.5.10",
+    "v0.5.11"
   ],
   "modules": [
     "boss_rush"

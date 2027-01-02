@@ -2,7 +2,7 @@
 
 Five named bosses back to back with your squad. Each has tricks you have to stun, silence or outlast. Kills pay **Relic Marks**, which buy relic weapon upgrades and relic armor.
 
-> Version 0.18.2, tested on XI: Forever Offline v0.5.9, v0.5.10. Played on a live server by one squad at level 75: full clears on Normal and Heroic. On Mythic they beat the two openers and lost to a champion, so champions and the Duke are softer there since 0.18.2. Nobody has cleared Mythic yet.
+> Version 0.18.3, tested on XI: Forever Offline v0.5.9, v0.5.10, v0.5.11. Played on a live server by one squad at level 75: full clears on Normal and Heroic. On Mythic they beat the two openers and lost to a champion, so champions and the Duke are softer there since 0.18.2. Nobody has cleared Mythic yet.
 
 **This is a public test.** The fights work, but they've only been balanced around one player and one squad, so I need to hear how they go for you. Back up your world before you turn it on, and see **Feedback** below.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3 (2 January 2027)
+
+- Supports Forever v0.5.11. Nothing else changed.
+
 ## 0.18.2 (29 December 2026)
 
 - **Mythic is easier after the openers.** Champions hit about 12% softer and have 10% less health: they were hitting harder than the Duke, which was never the idea. The Duke hits 8% softer and has a little less health, and his helpers hit softer too.
